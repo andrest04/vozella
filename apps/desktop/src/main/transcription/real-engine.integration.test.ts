@@ -15,21 +15,15 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { NEMOTRON_MODEL, RuntimeInUseError, SORTFORMER_MODEL, type Logger } from '@vozella/core';
-import {
-  downloadToFile,
-  NemoSpeechRuntimeManager,
-  TranscriptionRuntime,
-  WavFrameReader,
-} from '@vozella/platform';
+import { RuntimeInUseError, SORTFORMER_MODEL, type Logger } from '@vozella/core';
+import { downloadToFile, NemoSpeechRuntimeManager, WavFrameReader } from '@vozella/platform';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadNemoLibrary, structSizes, type Koffi } from '../../workers/asr/nemo-library';
-import { AsrWorkerHost } from '../workers/asr-worker-host';
-import { inProcessAsrWorker } from '../workers/in-process-asr-worker';
+import { structSizes, type Koffi } from '../../workers/asr/nemo-library';
+import { createRealEngineKit, REAL_ASR_DOWNLOADS, type RealEngineKit } from './real-engine-kit';
 
 const enabled = process.env.VOZELLA_REAL_ASR === '1' && process.platform === 'win32';
 const withNet = process.env.VOZELLA_REAL_ASR_NET === '1';
-const dl = process.env.VOZELLA_ASR_DL ?? 'C:\\Code\\vozella-spikes\\asr\\dl';
+const dl = REAL_ASR_DOWNLOADS;
 const say = (line: string): void => {
   process.stdout.write(`[real-asr] ${line}\n`);
 };
@@ -94,43 +88,12 @@ describe.skipIf(!enabled)('real engine (NeMo-Speech.cpp v0.3.0 through koffi)', 
   let koffi: Koffi;
   let wav = '';
   let voice = '';
-  let hosts: AsrWorkerHost[] = [];
-  const junctions: string[] = [];
+  let kit: RealEngineKit | null = null;
 
   /** A runtime wired like the app, over a private data root that links the downloaded files. */
   function build(gpuName: string | null) {
-    const root = path.join(work, `root-${String(hosts.length)}`);
-    const models = path.join(root, 'TranscriptionModels');
-    const engine = path.join(root, 'NemoSpeech');
-    fs.mkdirSync(models, { recursive: true });
-    fs.mkdirSync(engine, { recursive: true });
-    const modelFile = path.join(models, NEMOTRON_MODEL.fileName);
-    try {
-      fs.linkSync(path.join(dl, 'models', 'nemotron.q8_0.gguf'), modelFile);
-    } catch {
-      fs.copyFileSync(path.join(dl, 'models', 'nemotron.q8_0.gguf'), modelFile);
-    }
-    fs.cpSync(
-      path.join(dl, 'rt-cpu', 'nemo-speech-0.3.0-windows-x86_64-cpu'),
-      path.join(engine, 'cpu', 'nemo-speech-0.3.0-windows-x86_64-cpu'),
-      { recursive: true },
-    );
-    fs.symlinkSync(path.join(dl, 'rt-cuda'), path.join(engine, 'cuda'), 'junction');
-    junctions.push(path.join(engine, 'cuda'));
-    const host = new AsrWorkerHost({
-      logger,
-      spawn: () => inProcessAsrWorker((dir) => loadNemoLibrary(koffi, dir)),
-      requestTimeoutMs: 300_000,
-    });
-    hosts.push(host);
-    const runtime = new TranscriptionRuntime({
-      transcriptionModelsDirectory: models,
-      nemoSpeechDirectory: engine,
-      engine: host,
-      hardware: () => Promise.resolve({ gpuName }),
-      logger,
-    });
-    return { runtime, host, models, engine };
+    kit ??= createRealEngineKit({ work, koffi, logger, downloads: dl });
+    return kit.build(gpuName);
   }
 
   beforeAll(() => {
@@ -142,10 +105,9 @@ describe.skipIf(!enabled)('real engine (NeMo-Speech.cpp v0.3.0 through koffi)', 
   });
 
   afterAll(async () => {
-    for (const host of hosts) await host.dispose();
-    hosts = [];
     // Remove the links first, so cleaning up can never reach the downloaded files they point to.
-    for (const junction of junctions) fs.rmdirSync(junction);
+    await kit?.dispose();
+    kit = null;
     try {
       fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 });
     } catch {
