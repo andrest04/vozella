@@ -95,16 +95,6 @@ export const CLAUDE_STREAM_FLAGS = [
 /** Appended to `codexExecArgs` for chat streaming: `exec --json` prints JSONL events. */
 export const CODEX_STREAM_FLAGS = ['--json'] as const;
 
-/** `claudePrintArgs` plus the stream-json flags. */
-export function claudeStreamArgs(options: CliInvocationOptions = {}): string[] {
-  return [...claudePrintArgs(options), ...CLAUDE_STREAM_FLAGS];
-}
-
-/** `codexExecArgs` plus `--json` (an `exec` option, so it goes after `exec`). */
-export function codexStreamArgs(options: CliInvocationOptions = {}): string[] {
-  return [...codexExecArgs(options), ...CODEX_STREAM_FLAGS];
-}
-
 /**
  * Chat with attached images on Claude Code: the CLI may read one folder (the per-send copies) and
  * has only the Read tool, so it can open the images and do nothing else. The process also runs

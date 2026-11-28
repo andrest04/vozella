@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ALL_VIEW,
-  NO_PROJECT_VIEW,
-  emptyFlags,
-  projectView,
-  selectMeetings,
-  type LibrarySnapshot,
-} from './library-view';
+import { selectMeetings, type LibrarySnapshot, type LibraryView } from './library-view';
 import type { MeetingListItem } from './meeting';
 
+const ALL_VIEW: LibraryView = { kind: 'all' };
+const NO_PROJECT_VIEW: LibraryView = { kind: 'none' };
+const projectView = (id: string): LibraryView => ({ kind: 'project', id });
 const project = (id: string): { id: string } => ({ id });
 const item = (
   id: string,
@@ -88,76 +84,5 @@ describe('selectMeetings', () => {
       '4',
     ]);
     expect(selectMeetings(snapshot, ALL_VIEW, 'standup three').meetings).toEqual([]);
-  });
-});
-
-describe('emptyFlags truth table', () => {
-  const base = {
-    isLoading: false,
-    isNoProjectSelected: true,
-    inViewCount: 0,
-    projectCount: 0,
-    totalMeetings: 0,
-    displayedCount: 0,
-    query: '',
-  };
-
-  it('an empty library shows only the library message', () => {
-    expect(emptyFlags(base)).toEqual({
-      showLibraryEmpty: true,
-      showNoProjectEmpty: false,
-      showProjectEmpty: false,
-      showNoMatches: false,
-      hasMeetings: false,
-      isEmpty: true,
-    });
-  });
-
-  it('an empty No project view in a library that has projects shows its message', () => {
-    expect(emptyFlags({ ...base, projectCount: 1 })).toMatchObject({
-      showLibraryEmpty: false,
-      showNoProjectEmpty: true,
-    });
-  });
-
-  it('an empty No project view when meetings exist elsewhere shows its message', () => {
-    expect(emptyFlags({ ...base, totalMeetings: 3 })).toMatchObject({
-      showLibraryEmpty: false,
-      showNoProjectEmpty: true,
-    });
-  });
-
-  it('an empty project shows the project message', () => {
-    expect(emptyFlags({ ...base, isNoProjectSelected: false, projectCount: 2 })).toMatchObject({
-      showProjectEmpty: true,
-      showNoProjectEmpty: false,
-      showLibraryEmpty: false,
-    });
-  });
-
-  it('shows nothing while loading', () => {
-    expect(emptyFlags({ ...base, isLoading: true })).toMatchObject({
-      showLibraryEmpty: false,
-      showNoProjectEmpty: false,
-      showProjectEmpty: false,
-      isEmpty: false,
-    });
-  });
-
-  it('a search with no matches reports it', () => {
-    const flags = emptyFlags({ ...base, inViewCount: 4, totalMeetings: 4, query: 'zzz' });
-    expect(flags.showNoMatches).toBe(true);
-    expect(flags.showNoProjectEmpty).toBe(false);
-    expect(
-      emptyFlags({ ...base, inViewCount: 4, displayedCount: 1, query: 'a' }).showNoMatches,
-    ).toBe(false);
-    expect(emptyFlags({ ...base, inViewCount: 4, query: '   ' }).showNoMatches).toBe(false);
-  });
-
-  it('has meetings when something is displayed', () => {
-    expect(emptyFlags({ ...base, displayedCount: 2, inViewCount: 2 })).toMatchObject({
-      hasMeetings: true,
-      isEmpty: false,
-    });
   });
 });

@@ -1,37 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  catalogLocaleFor,
   localeOfUiTag,
   matchPrimarySubtag,
-  resolveCulture,
   resolveUiLanguage,
   UI_LANGUAGE_OPTIONS,
 } from './ui-language';
-
-describe('resolveCulture', () => {
-  it('English gives en-US and Spanish gives es', () => {
-    expect(resolveCulture('en-US')).toBe('en-US');
-    expect(resolveCulture('es')).toBe('es');
-  });
-
-  it('is null for null, empty and whitespace', () => {
-    for (const blank of [null, '', '   ']) expect(resolveCulture(blank)).toBeNull();
-  });
-
-  it('is null for an unrecognized tag', () => {
-    expect(resolveCulture('xx-99-INVALID!')).toBeNull();
-  });
-
-  it('a well formed tag for no real language is null on every platform', () => {
-    expect(resolveCulture('xx')).toBeNull();
-    expect(resolveCulture('qqq-US')).toBeNull();
-  });
-
-  it('an underscore tag is read like the hyphen form', () => {
-    expect(resolveCulture('es_ES')).toBe('es-ES');
-    expect(resolveCulture('ES-es')).toBe('es-ES');
-  });
-});
 
 describe('matchPrimarySubtag', () => {
   const available = ['en-US', 'es'];
@@ -92,12 +65,6 @@ describe('locale of a tag', () => {
   it('maps the picker tags to catalog locales', () => {
     expect(localeOfUiTag('en-US')).toBe('en');
     expect(localeOfUiTag('es')).toBe('es');
-  });
-
-  it('is null when there are no strings for the language', () => {
-    expect(catalogLocaleFor('es_MX')).toBe('es');
-    expect(catalogLocaleFor('fr')).toBeNull();
-    expect(catalogLocaleFor(null)).toBeNull();
   });
 });
 

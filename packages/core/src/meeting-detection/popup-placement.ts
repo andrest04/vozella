@@ -2,9 +2,7 @@
 export const POPUP_WIDTH_DIP = 480;
 export const POPUP_HEIGHT_DIP = 72;
 export const POPUP_MARGIN_DIP = 24;
-export const POPUP_SLIDE_DIP = 24;
 export const POPUP_AUTO_HIDE_MS = 30_000;
-export const POPUP_ENTRANCE_MS = 280;
 export const POPUP_EXIT_MS = 150;
 
 export interface Rect {

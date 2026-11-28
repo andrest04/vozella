@@ -13,7 +13,6 @@ export const PANEL_WIDTH_DIP = 380;
 export const PANEL_HEIGHT_DIP = 500;
 export const PANEL_GAP_DIP = 8;
 export const EXPANDED_RADIUS_DIP = 28;
-export const PANEL_SLIDE_DIP = 16;
 export const PULSE_SCALE = 1.08;
 
 export const TIMINGS = {

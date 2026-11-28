@@ -32,7 +32,6 @@ export type ElevenLabsBatchModel = (typeof ELEVENLABS_BATCH_MODELS)[number];
 export const ELEVENLABS_LIVE_MODELS = ['scribe_v2_realtime', 'scribe_v3_live'] as const;
 export type ElevenLabsLiveModel = (typeof ELEVENLABS_LIVE_MODELS)[number];
 
-export const ELEVENLABS_DEFAULT_BATCH_MODEL: ElevenLabsBatchModel = 'scribe_v2';
 export const ELEVENLABS_DEFAULT_LIVE_MODEL: ElevenLabsLiveModel = 'scribe_v2_realtime';
 
 const LIVE_PAIR: Readonly<Record<ElevenLabsBatchModel, ElevenLabsLiveModel>> = {

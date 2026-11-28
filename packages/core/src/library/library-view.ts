@@ -19,10 +19,6 @@ export type LibraryView =
   | { readonly kind: 'none' }
   | { readonly kind: 'project'; readonly id: string };
 
-export const ALL_VIEW: LibraryView = { kind: 'all' };
-export const NO_PROJECT_VIEW: LibraryView = { kind: 'none' };
-export const projectView = (id: string): LibraryView => ({ kind: 'project', id });
-
 /** "No project" also holds meetings whose project id is not in the project set. */
 export function isInLibraryView(
   view: LibraryView,
@@ -62,45 +58,5 @@ export function selectMeetings(
   return {
     meetings: [...matching].sort((a, b) => meetingInstant(b) - meetingInstant(a)),
     inViewCount: inView.length,
-  };
-}
-
-export interface EmptyFlagsInput {
-  readonly isLoading: boolean;
-  readonly isNoProjectSelected: boolean;
-  readonly inViewCount: number;
-  readonly projectCount: number;
-  readonly totalMeetings: number;
-  readonly displayedCount: number;
-  readonly query: string;
-}
-
-export interface EmptyFlags {
-  readonly showLibraryEmpty: boolean;
-  readonly showNoProjectEmpty: boolean;
-  readonly showProjectEmpty: boolean;
-  /** A search matched nothing in a view that has meetings. */
-  readonly showNoMatches: boolean;
-  readonly hasMeetings: boolean;
-  readonly isEmpty: boolean;
-}
-
-/** Includes a no-matches message. */
-export function emptyFlags(input: EmptyFlagsInput): EmptyFlags {
-  const noProjectEmpty = input.isNoProjectSelected && input.inViewCount === 0;
-  const showLibraryEmpty =
-    !input.isLoading && noProjectEmpty && input.projectCount === 0 && input.totalMeetings === 0;
-  const hasMeetings = input.displayedCount > 0;
-  return {
-    showLibraryEmpty,
-    showNoProjectEmpty: !input.isLoading && noProjectEmpty && !showLibraryEmpty,
-    showProjectEmpty: !input.isLoading && !input.isNoProjectSelected && input.inViewCount === 0,
-    showNoMatches:
-      !input.isLoading &&
-      input.query.trim() !== '' &&
-      input.inViewCount > 0 &&
-      input.displayedCount === 0,
-    hasMeetings,
-    isEmpty: !input.isLoading && !hasMeetings,
   };
 }

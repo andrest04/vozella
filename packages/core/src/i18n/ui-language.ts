@@ -1,4 +1,4 @@
-import { isCatalogLocale, type CatalogLocale } from './format';
+import type { CatalogLocale } from './format';
 
 /** The two screens languages the app ships, as the tags written to `settings.json`. */
 export const UI_LANGUAGE_TAGS = ['en-US', 'es'] as const;
@@ -24,28 +24,6 @@ const isBlank = (value: string | null | undefined): value is null | undefined | 
 const hyphenated = (tag: string): string => tag.trim().replaceAll('_', '-');
 
 const primarySubtag = (tag: string): string => hyphenated(tag).split('-')[0] ?? '';
-
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
-
-/**
- * The canonical locale tag for a user or OS supplied tag, or `null` when the tag is blank, not
- * well formed, or names a language that does not exist. `null` means leave the current locale
- * alone. Unknown but well formed tags such as `xx` give `null` on every platform.
- */
-export function resolveCulture(tag: string | null | undefined): string | null {
-  if (isBlank(tag)) return null;
-  let canonical: string;
-  try {
-    const first = Intl.getCanonicalLocales(hyphenated(tag))[0];
-    if (first === undefined) return null;
-    canonical = first;
-    const language = new Intl.Locale(canonical).language;
-    if (language.length > 3 || languageNames.of(language) === undefined) return null;
-  } catch {
-    return null;
-  }
-  return canonical;
-}
 
 /**
  * The first available tag whose primary subtag equals the candidate's, ignoring case. The
@@ -82,11 +60,4 @@ export function resolveUiLanguage(
 
 export function localeOfUiTag(tag: UiLanguageTag): CatalogLocale {
   return tag === 'es' ? 'es' : 'en';
-}
-
-/** The catalog locale for any tag, or `null` when we have no strings for that language. */
-export function catalogLocaleFor(tag: string | null | undefined): CatalogLocale | null {
-  if (isBlank(tag)) return null;
-  const language = primarySubtag(tag).toLowerCase();
-  return isCatalogLocale(language) ? language : null;
 }
