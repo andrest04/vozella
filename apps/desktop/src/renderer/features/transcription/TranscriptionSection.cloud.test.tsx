@@ -45,11 +45,9 @@ describe('TranscriptionSection: the engine choice', () => {
       'false',
       'false',
       'false',
-      'false',
     ]);
     expect(within(group).getByRole('radio', { name: /^On this PC/ })).toBeChecked();
     expect(within(group).getByRole('radio', { name: /^Groq/ })).not.toBeChecked();
-    expect(within(group).getByRole('radio', { name: /^OpenAI/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /^Deepgram/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /^ElevenLabs/ })).not.toBeChecked();
     // Nothing about a cloud engine is shown while this PC transcribes.
@@ -59,13 +57,15 @@ describe('TranscriptionSection: the engine choice', () => {
 
   it('says whether each cloud engine has its key, in words', async () => {
     installTranscriptionApi();
-    mount(sectionProps({ keys: ['OpenAi'] }));
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
     const group = await choice();
     // In the radio's own name for a screen reader, and as visible words beside it.
     expect(within(group).getByRole('radio', { name: /^Groq.*Needs key/ })).toBeInTheDocument();
-    expect(within(group).getByRole('radio', { name: /^OpenAI.*Key saved/ })).toBeInTheDocument();
+    expect(
+      within(group).getByRole('radio', { name: /^ElevenLabs.*Key saved/ }),
+    ).toBeInTheDocument();
     expect(within(group).getByTestId('engine-key-Groq')).toHaveTextContent('Needs key');
-    expect(within(group).getByTestId('engine-key-OpenAi')).toHaveTextContent('Key saved');
+    expect(within(group).getByTestId('engine-key-ElevenLabs')).toHaveTextContent('Key saved');
     expect(within(group).queryByTestId('engine-key-Local')).toBeNull();
   });
 
@@ -137,17 +137,7 @@ describe('TranscriptionSection: the engine choice', () => {
     });
   });
 
-  it('switching provider keeps a model the new provider lists and drops one it does not', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'], cloudModel: 'whisper-large-v3' }));
-    await userEvent.click(within(await choice()).getByRole('radio', { name: /^OpenAI/ }));
-    await waitFor(() => {
-      expect(updates(api)).toEqual([
-        { patch: { transcriptionEngine: 'OpenAi', cloudTranscriptionModelId: null } },
-      ]);
-    });
-    cleanup();
-
+  it('choosing a provider keeps a saved model that provider lists', async () => {
     const again = installTranscriptionApi();
     mount(sectionProps({ cloudModel: 'whisper-large-v3' }));
     await userEvent.click(within(await choice()).getByRole('radio', { name: /^Groq/ }));
@@ -218,17 +208,6 @@ describe('TranscriptionSection: a cloud engine without its key', () => {
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(within(setup).queryByRole('list')).toBeNull();
-  });
-
-  it('links the OpenAI key page for OpenAI', async () => {
-    installTranscriptionApi({
-      'transcription.getStatus': () => ({ ...groqNoKey, engine: 'OpenAi' }),
-    });
-    mount();
-    const setup = await screen.findByRole('group', { name: 'OpenAI setup' });
-    expect(
-      within(setup).getByRole('link', { name: /Open the OpenAI API keys page/ }),
-    ).toHaveAttribute('href', 'https://platform.openai.com/api-keys');
   });
 
   it('keeps live captions off with the reason, and never offers the local download as the fix', async () => {

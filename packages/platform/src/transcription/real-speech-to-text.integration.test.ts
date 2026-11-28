@@ -1,15 +1,14 @@
 /**
  * Real-provider proof of the cloud speech-to-text client. It uploads one short WAV to the real
- * Groq and OpenAI endpoints and checks what comes back. It costs a few seconds of billed audio
- * on the account of each key given, and it sends that WAV to the provider.
+ * Groq endpoint and checks what comes back. It costs a few seconds of billed audio on the
+ * account of the key given, and it sends that WAV to the provider.
  *
  *   VOZELLA_REAL_STT=1 pnpm --filter @vozella/platform exec vitest run real-speech-to-text
  *
  * - The rejected-key tests need nothing else: they prove the endpoint, the request shape up to
  *   authentication, and the failure mapping.
  * - The transcription tests also need `VOZELLA_REAL_STT_WAV` (a mono PCM16 WAV with speech) and
- *   `VOZELLA_REAL_STT_GROQ_KEY` and/or `VOZELLA_REAL_STT_OPENAI_KEY`. A provider without a key
- *   is skipped. `VOZELLA_REAL_STT_LANGUAGE` (default `en-US`) is the app language tag sent.
+ *   `VOZELLA_REAL_STT_GROQ_KEY`. Without the key they are skipped. `VOZELLA_REAL_STT_LANGUAGE` (default `en-US`) is the app language tag sent.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,11 +28,10 @@ import {
 } from './real-stt-test-kit';
 
 /** The kinds served by the OpenAI-compatible client; Deepgram has its own adapters and test. */
-type OpenAiCompatibleKind = 'Groq' | 'OpenAi';
+type OpenAiCompatibleKind = 'Groq';
 
 const KEYS: Record<OpenAiCompatibleKind, string> = {
   Groq: process.env.VOZELLA_REAL_STT_GROQ_KEY ?? '',
-  OpenAi: process.env.VOZELLA_REAL_STT_OPENAI_KEY ?? '',
 };
 const KINDS = Object.keys(KEYS) as OpenAiCompatibleKind[];
 

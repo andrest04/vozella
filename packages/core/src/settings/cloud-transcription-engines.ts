@@ -45,7 +45,7 @@ interface CloudTranscriptionEngineDeclaration {
   readonly keyPageUrl: string;
 }
 
-/** Groq and OpenAI refuse a larger upload to the OpenAI-compatible endpoint (HTTP 413). */
+/** Groq refuses a larger upload to the OpenAI-compatible endpoint (HTTP 413). */
 export const CLOUD_TRANSCRIPTION_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 /**
@@ -58,11 +58,10 @@ export const CLOUD_TRANSCRIPTION_MAX_FILE_BYTES = 25 * 1024 * 1024;
  * Models and limits follow each provider's own docs (checked 2026-11-15):
  * console.groq.com/docs/speech-to-text and console.groq.com/docs/rate-limits (developer plan: 20
  * requests per minute and 7,200 audio seconds per hour for both whisper models; at least 10 s
- * billed per request); platform.openai.com/docs/api-reference/audio/createTranscription.
+ * billed per request).
  *
  * Key pages (checked 2026-11-15): console.groq.com/keys is GroqCloud's "API Keys" page, linked
- * from console.groq.com/docs/quickstart; platform.openai.com/api-keys is the "Create an API Key"
- * link of OpenAI's quickstart (developers.openai.com/api/docs/quickstart).
+ * from console.groq.com/docs/quickstart.
  *
  * Deepgram (checked 2026-11-15): `nova-3` on `/v1/listen`, live and prerecorded. Its docs give no
  * request or audio quota and no minimum billed length, so the limits are null. Keys are created in
@@ -89,19 +88,6 @@ export const CLOUD_TRANSCRIPTION_ENGINES = {
     defaultModel: 'whisper-large-v3-turbo',
     limits: { requestsPerMinute: 20, audioSecondsPerHour: 7200, minBilledSeconds: 10 },
     keyPageUrl: 'https://console.groq.com/keys',
-  },
-  OpenAi: {
-    kind: 'OpenAi',
-    protocol: 'openai-audio-transcriptions',
-    liveText: 'pieces',
-    // `whisper-1` is the only OpenAI model documented with word timestamps. OpenAI lists it as
-    // deprecated, with shutdown on 2027-02-26: before that date this row needs its successor (a
-    // missing `words[]` already falls back to segment times). Only the ids listed here are sent.
-    models: ['whisper-1'],
-    modelNames: { 'whisper-1': 'Whisper' },
-    defaultModel: 'whisper-1',
-    limits: { requestsPerMinute: null, audioSecondsPerHour: null, minBilledSeconds: null },
-    keyPageUrl: 'https://platform.openai.com/api-keys',
   },
   Deepgram: {
     kind: 'Deepgram',

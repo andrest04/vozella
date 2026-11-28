@@ -39,11 +39,7 @@ export type TranscriptionProviderKindDto = z.infer<typeof transcriptionProviderK
  * The cloud kinds that can transcribe: the API engines that also transcribe, then the
  * transcription-only providers. It restates core's `CLOUD_TRANSCRIPTION_KINDS`.
  */
-export const cloudTranscriptionKindSchema = z.enum([
-  'Groq',
-  'OpenAi',
-  ...TRANSCRIPTION_PROVIDER_KINDS,
-]);
+export const cloudTranscriptionKindSchema = z.enum(['Groq', ...TRANSCRIPTION_PROVIDER_KINDS]);
 export type CloudTranscriptionKindDto = z.infer<typeof cloudTranscriptionKindSchema>;
 
 /**

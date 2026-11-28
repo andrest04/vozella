@@ -117,7 +117,6 @@ describe('SettingsPageService.load', () => {
     const none = await page().service.load();
     expect(none.transcriptionKeys).toEqual({
       Groq: false,
-      OpenAi: false,
       Deepgram: false,
       ElevenLabs: false,
     });
@@ -125,13 +124,11 @@ describe('SettingsPageService.load', () => {
     const some = await page({ keys: ['Groq', 'Deepgram'] }).service.load();
     expect(some.transcriptionKeys).toEqual({
       Groq: true,
-      OpenAi: false,
       Deepgram: true,
       ElevenLabs: false,
     });
     expect((await page({ keys: ['ElevenLabs'] }).service.load()).transcriptionKeys).toEqual({
       Groq: false,
-      OpenAi: false,
       Deepgram: false,
       ElevenLabs: true,
     });

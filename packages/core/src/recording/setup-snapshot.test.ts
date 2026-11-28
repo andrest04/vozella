@@ -90,38 +90,22 @@ describe('buildSetupSnapshot', () => {
     expect(missing.detail).toEqual({ key: 'RecordingSetup_EngineDetail', args: [] });
   });
   it('cloud engine without its key: Record is blocked and the card says which key is missing', () => {
-    const s = snap({ transcriptionEngine: 'Groq', engineReady: false });
+    // Without it: the key is the step, named after the provider.
+    const s = snap({ transcriptionEngine: 'ElevenLabs', engineReady: false });
     expect(s.canRecord).toBe(false);
     expect(s.engine.ready).toBe(false);
     expect(s.engine.status.key).toBe('RecordingSetup_NeedsSetup');
     expect(s.engine.reason).toBe('key-missing');
-    expect(s.engine.detail).toEqual({ key: 'Ui_ApiKeyMissing', args: ['Groq'] });
-    expect(snap({ transcriptionEngine: 'OpenAi', engineReady: false }).engine.detail.args).toEqual([
-      'OpenAI',
-    ]);
+    expect(s.engine.detail).toEqual({ key: 'Ui_ApiKeyMissing', args: ['ElevenLabs'] });
   });
   it('cloud engine with its key: ready, with no reason', () => {
-    const s = snap({ transcriptionEngine: 'Groq', engineReady: true });
+    // ElevenLabs with its key saved: ready, and nothing says a key is missing.
+    const s = snap({ transcriptionEngine: 'ElevenLabs', engineReady: true });
     expect(s.canRecord).toBe(true);
     expect(s.engine.ready).toBe(true);
+    expect(s.engine.status.key).toBe('RecordingSetup_Ready');
+    expect(s.engine.detail).toEqual({ key: 'RecordingSetup_EngineDetail', args: [] });
     expect(s.engine).not.toHaveProperty('reason');
-  });
-  it('an engine that only transcribes follows its key like the others', () => {
-    // Deepgram with its key saved: ready, and nothing says a key is missing.
-    const ready = snap({ transcriptionEngine: 'Deepgram', engineReady: true });
-    expect(ready.canRecord).toBe(true);
-    expect(ready.engine.ready).toBe(true);
-    expect(ready.engine.status.key).toBe('RecordingSetup_Ready');
-    expect(ready.engine.detail).toEqual({ key: 'RecordingSetup_EngineDetail', args: [] });
-    expect(ready.engine).not.toHaveProperty('reason');
-    // Without it: the key is the step, named after the provider.
-    const missing = snap({ transcriptionEngine: 'Deepgram', engineReady: false });
-    expect(missing.canRecord).toBe(false);
-    expect(missing.engine.reason).toBe('key-missing');
-    expect(missing.engine.detail).toEqual({ key: 'Ui_ApiKeyMissing', args: ['Deepgram'] });
-    const elevenLabs = snap({ transcriptionEngine: 'ElevenLabs', engineReady: false });
-    expect(elevenLabs.engine.reason).toBe('key-missing');
-    expect(elevenLabs.engine.detail).toEqual({ key: 'Ui_ApiKeyMissing', args: ['ElevenLabs'] });
   });
   it('uses the catalog header keys', () => {
     const s = snap();

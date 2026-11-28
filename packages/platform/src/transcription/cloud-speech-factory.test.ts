@@ -49,10 +49,10 @@ const settle = async (): Promise<void> => {
 };
 
 describe('createCloudSpeechToTextClient: the adapter of each protocol', () => {
-  it.each(['Groq', 'OpenAi'] as const)('builds the OpenAI-compatible client for %s', (kind) => {
+  it('builds the OpenAI-compatible client for Groq', () => {
     const made = createCloudSpeechToTextClient(
       { keys: new FakeApiKeyStore() },
-      { kind, settings: readSettings({}) },
+      { kind: 'Groq', settings: readSettings({}) },
     );
     expect(made).toBeInstanceOf(OpenAiSpeechToTextClient);
   });
@@ -170,11 +170,11 @@ describe('createStreamingSpeechProvider', () => {
     return { provider, sockets, fake, closed, heard };
   };
 
-  it.each(['Groq', 'OpenAi'] as const)('has none for %s, whose text arrives in pieces', (kind) => {
+  it('has none for Groq, whose text arrives in pieces', () => {
     expect(
       createStreamingSpeechProvider(
         { keys: new FakeApiKeyStore(), timer: new ManualSpeechTimer() },
-        { kind, settings: readSettings({}) },
+        { kind: 'Groq', settings: readSettings({}) },
       ),
     ).toBeNull();
   });

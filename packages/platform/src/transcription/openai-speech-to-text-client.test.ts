@@ -73,7 +73,6 @@ const formOf = (fake: FakeFetch): FormData => {
 describe('createCloudSpeechToTextClient: the request', () => {
   it.each([
     ['Groq', 'https://api.groq.com/openai/v1/audio/transcriptions', 'whisper-large-v3-turbo'],
-    ['OpenAi', 'https://api.openai.com/v1/audio/transcriptions', 'whisper-1'],
   ] as const)('%s: posts the chunk as a WAV with word timestamps', async (kind, url, model) => {
     const fake = new FakeFetch(json(VERBOSE));
     const made = createCloudSpeechToTextClient(

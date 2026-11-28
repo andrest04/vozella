@@ -50,7 +50,6 @@ export function sectionProps(
       api,
       transcriptionKeys: {
         Groq: saved.has('Groq'),
-        OpenAi: saved.has('OpenAi'),
         Deepgram: saved.has('Deepgram'),
         ElevenLabs: saved.has('ElevenLabs'),
       },

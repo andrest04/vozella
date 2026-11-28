@@ -13,16 +13,10 @@ import {
 
 describe('the transcription engine kinds', () => {
   it('lists the local engine, then the cloud kinds', () => {
-    expect(cloudTranscriptionKindSchema.options).toEqual([
-      'Groq',
-      'OpenAi',
-      'Deepgram',
-      'ElevenLabs',
-    ]);
+    expect(cloudTranscriptionKindSchema.options).toEqual(['Groq', 'Deepgram', 'ElevenLabs']);
     expect(transcriptionEngineKindSchema.options).toEqual([
       'Local',
       'Groq',
-      'OpenAi',
       'Deepgram',
       'ElevenLabs',
     ]);
