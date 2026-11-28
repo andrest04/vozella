@@ -2,13 +2,14 @@ import type { PillEdgeDto } from '@vozella/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import {
+  answerErrorMessage,
   askLive,
   connectLiveAsk,
+  needsEngineSetup,
   openAnswerSetup,
   setWebSearch,
   useLiveAskStore,
 } from '../record/use-live-ask';
-import { answerErrorMessage, needsEngineSetup } from '../record/LiveAskDock';
 import { LiveQuestionSlot } from '../record/LiveQuestionSlot';
 import { ChatPanel } from './ChatPanel';
 import { classifyPillLink } from './pill-links';

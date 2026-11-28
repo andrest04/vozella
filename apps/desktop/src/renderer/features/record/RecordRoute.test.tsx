@@ -1164,12 +1164,14 @@ describe('RecordRoute live ask', () => {
     ...extra,
   });
 
-  it('shows the dock under the transcript and the answer card beside it', async () => {
+  it('has no ask box during a take; an answer asked from the pill or the AI panel shows beside the transcript', async () => {
     installApi({ 'recording.getState': () => ({ ...recording, liveText: '' }) });
     await mount();
-    const box = await screen.findByRole('textbox', { name: 'Type a question' });
-    expect(box).toHaveAttribute('id', 'TxtLiveAsk');
-    expect(box).toHaveAttribute('placeholder', 'Type a question, then press Ctrl+Enter');
+    await screen.findByTestId('recording-session');
+    // The pill and the AI panel are where a question is asked during a call.
+    expect(screen.queryByRole('textbox', { name: 'Type a question' })).toBeNull();
+    expect(screen.queryByTestId('live-ask-dock')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Search the web/ })).toBeNull();
     expect(screen.queryByTestId('answer-card')).toBeNull();
     act(() => {
       applyAnswer(answerOf({ text: 'Because of the budget.', usedWeb: true }));
@@ -1180,7 +1182,7 @@ describe('RecordRoute live ask', () => {
     expect(card).toHaveTextContent('Searched the web');
   });
 
-  it('has no dock outside a recording and no armed question controls', async () => {
+  it('has no ask box outside a recording and no armed question controls', async () => {
     installApi();
     await mount();
     await screen.findByRole('button', { name: 'Record' });

@@ -202,18 +202,6 @@ const controls: { name: string; target: string; file: string; kind: 'testid' | '
     kind: 'testid',
   },
   {
-    name: 'TxtLiveAsk',
-    target: 'TxtLiveAsk',
-    file: 'features/record/LiveAskDock.tsx',
-    kind: 'testid',
-  },
-  {
-    name: 'ToggleLiveWebSearch',
-    target: 'ToggleLiveWebSearch',
-    file: 'features/record/LiveAskDock.tsx',
-    kind: 'testid',
-  },
-  {
     name: 'TxtLiveTranscriptPreview',
     target: 'live-canvas',
     file: 'features/record/LiveCanvas.tsx',
