@@ -196,10 +196,22 @@ export const TRANSCRIPTION_ENGINE_KINDS: readonly TranscriptionEngineKind[] = [
   ...CLOUD_TRANSCRIPTION_KINDS,
 ];
 
-/** The saved transcription engine: an exact cloud kind, else `Local`. */
+/**
+ * Cloud transcription kinds an earlier version offered (owner decision 2026-11-28: ElevenLabs is
+ * the only cloud provider). A settings file that still names one loads as it is and transcribes on
+ * this PC: it never moves to another cloud provider on its own. The saved value and the stored key
+ * are left alone; the next engine the user picks replaces the value.
+ */
+export const REMOVED_CLOUD_TRANSCRIPTION_KINDS = ['Groq', 'OpenAi', 'Deepgram'] as const;
+
+const isRemovedCloudTranscriptionKind = (kind: string | null): boolean =>
+  (REMOVED_CLOUD_TRANSCRIPTION_KINDS as readonly (string | null)[]).includes(kind);
+
+/** The saved transcription engine: an exact cloud kind still offered, else `Local`. */
 export const resolveTranscriptionEngine = (
   settings: Pick<AppSettings, 'transcriptionEngine'>,
 ): TranscriptionEngineKind =>
-  isCloudTranscriptionKind(settings.transcriptionEngine)
+  isCloudTranscriptionKind(settings.transcriptionEngine) &&
+  !isRemovedCloudTranscriptionKind(settings.transcriptionEngine)
     ? settings.transcriptionEngine
     : LOCAL_TRANSCRIPTION_ENGINE;

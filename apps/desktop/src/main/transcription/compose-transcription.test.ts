@@ -195,13 +195,13 @@ describe('composeTranscription: cloud transcription engines', () => {
   it('fake native: a cloud engine hears the fake client and never opens a connection', async () => {
     const fake = new FakeFetch({ networkError: true });
     const { controller } = compose({
-      library: await cloudLibrary({ transcriptionEngine: 'Groq' }),
-      apiKeys: new FakeApiKeyStore({ Groq: 'gsk-fake' }),
+      library: await cloudLibrary({ transcriptionEngine: 'ElevenLabs' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'xi-fake' }),
       fakeNative: true,
       env: { VOZELLA_FAKE_ASR_PHRASES: 'uno dos tres cuatro' },
       fetch: fake.fetch,
     });
-    expect(await controller.status()).toMatchObject({ engine: 'Groq', ready: true });
+    expect(await controller.status()).toMatchObject({ engine: 'ElevenLabs', ready: true });
     const text = await controller.transcribeFile({ audioPath: wav, recordedAtMs: null });
     expect(text).toMatch(/^\[00:00\.00-00:01\.90\] \S+ \S+ \S+ \S+$/);
     expect(fake.calls).toHaveLength(0);
@@ -209,8 +209,8 @@ describe('composeTranscription: cloud transcription engines', () => {
 
   it('fake native: the failure the environment asks for comes from the fake client', async () => {
     const { controller } = compose({
-      library: await cloudLibrary({ transcriptionEngine: 'OpenAi' }),
-      apiKeys: new FakeApiKeyStore({ OpenAi: 'sk-fake' }),
+      library: await cloudLibrary({ transcriptionEngine: 'ElevenLabs' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'xi-fake' }),
       fakeNative: true,
       env: { VOZELLA_FAKE_STT_FAIL: 'KeyInvalid' },
     });
@@ -221,21 +221,11 @@ describe('composeTranscription: cloud transcription engines', () => {
 
   it('fake native: without the key the engine is not ready, and Local stays the default', async () => {
     const { controller } = compose({
-      library: await cloudLibrary({ transcriptionEngine: 'Groq' }),
+      library: await cloudLibrary({ transcriptionEngine: 'ElevenLabs' }),
       fakeNative: true,
     });
     expect(await controller.status()).toMatchObject({
-      engine: 'Groq',
-      ready: false,
-      cloudNotReadyReason: 'key-missing',
-    });
-    // An engine that only transcribes follows its key the same way.
-    const deepgram = compose({
-      library: await cloudLibrary({ transcriptionEngine: 'Deepgram' }),
-      fakeNative: true,
-    });
-    expect(await deepgram.controller.status()).toMatchObject({
-      engine: 'Deepgram',
+      engine: 'ElevenLabs',
       ready: false,
       cloudNotReadyReason: 'key-missing',
     });
@@ -247,37 +237,43 @@ describe('composeTranscription: cloud transcription engines', () => {
   });
 
   it('the app: uploads to the provider with the stored key and the saved model', async () => {
+    const sockets = new ScriptedLiveSockets();
     const fake = new FakeFetch({
       chunks: [
         JSON.stringify({
-          text: 'hola a todos',
-          duration: 2,
+          language_code: 'spa',
+          text: 'Hola a todos.',
+          audio_duration_secs: 2,
           words: [
-            { word: 'hola', start: 0.1, end: 0.4 },
-            { word: 'a', start: 0.5, end: 0.6 },
-            { word: 'todos', start: 0.7, end: 1.4 },
+            { text: 'Hola', type: 'word', start: 0.1, end: 0.4 },
+            { text: ' ', type: 'spacing', start: 0.4, end: 0.5 },
+            { text: 'a', type: 'word', start: 0.5, end: 0.6 },
+            { text: ' ', type: 'spacing', start: 0.6, end: 0.7 },
+            { text: 'todos.', type: 'word', start: 0.7, end: 1.4 },
           ],
         }),
       ],
     });
     const { controller } = compose({
       library: await cloudLibrary({
-        transcriptionEngine: 'Groq',
-        cloudTranscriptionModelId: 'whisper-large-v3',
+        transcriptionEngine: 'ElevenLabs',
+        cloudTranscriptionModelId: 'scribe_v3',
         transcriptionLanguage: 'es',
       }),
-      apiKeys: new FakeApiKeyStore({ Groq: 'gsk-stored-key' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'xi-stored-key' }),
       fakeNative: false,
       fetch: fake.fetch,
+      socket: sockets.factory,
     });
     const text = await controller.transcribeFile({ audioPath: wav, recordedAtMs: null });
-    expect(text).toBe('[00:00.10-00:01.40] hola a todos');
+    expect(text).toBe('[00:00.10-00:01.40] Hola a todos.');
     expect(fake.calls).toHaveLength(1);
     const call = fake.calls[0];
-    expect(call?.url).toBe('https://api.groq.com/openai/v1/audio/transcriptions');
-    expect(call?.headers.authorization).toBe('Bearer gsk-stored-key');
-    expect(call?.form?.get('model')).toBe('whisper-large-v3');
-    expect(call?.form?.get('language')).toBe('es');
+    expect(call?.url).toBe('https://api.elevenlabs.io/v1/speech-to-text');
+    expect(call?.headers['xi-api-key']).toBe('xi-stored-key');
+    expect(call?.form?.get('model_id')).toBe('scribe_v3');
+    // A finished recording is uploaded: no live session is opened for it.
+    expect(sockets.sockets).toHaveLength(0);
   });
 
   /** The capture's push events, so a test can feed the live pass recording frames. */
@@ -301,48 +297,45 @@ describe('composeTranscription: cloud transcription engines', () => {
     };
   }
 
-  it.each(['Deepgram', 'ElevenLabs'] as const)(
-    'fake native: %s hears the fake session live and the fake client after Stop',
-    async (kind) => {
-      const fake = new FakeFetch({ networkError: true });
-      const sockets = new ScriptedLiveSockets();
-      const { audio, second } = recordingAudio();
-      const updates: { displayText: string; committedText: string }[] = [];
-      const { controller } = compose({
-        library: await cloudLibrary({ transcriptionEngine: kind }),
-        apiKeys: new FakeApiKeyStore({ [kind]: 'fake-key' }),
-        fakeNative: true,
-        env: { VOZELLA_FAKE_ASR_PHRASES: 'uno dos tres cuatro' },
-        fetch: fake.fetch,
-        socket: sockets.factory,
-        audio,
-        broadcast: (channel, payload) => {
-          if (channel.name === 'transcription.liveUpdate') updates.push(payload as never);
-        },
-      });
-      expect(await controller.status()).toMatchObject({ engine: kind, ready: true });
-      await controller.startLive(null);
-      await second();
-      await second();
-      // Word by word: the text on screen grows before any of it is committed.
-      expect(updates[0]?.committedText).toBe('');
-      expect(updates.length).toBeGreaterThan(1);
-      const draft = await controller.stopLive();
-      expect(draft).toMatch(/^\[00:00\.00-00:01\.90\] \S+ \S+ \S+ \S+$/);
-      expect(controller.liveDraftIsFinal).toBe(true);
-      // An imported file goes to the fake upload client. Neither opened a connection.
-      const text = await controller.transcribeFile({ audioPath: wav, recordedAtMs: null });
-      expect(text).toMatch(/^\[00:00\.00-00:01\.90\] \S+ \S+ \S+ \S+$/);
-      expect(fake.calls).toHaveLength(0);
-      expect(sockets.sockets).toHaveLength(0);
-    },
-  );
+  it('fake native: ElevenLabs hears the fake session live and the fake client after Stop', async () => {
+    const fake = new FakeFetch({ networkError: true });
+    const sockets = new ScriptedLiveSockets();
+    const { audio, second } = recordingAudio();
+    const updates: { displayText: string; committedText: string }[] = [];
+    const { controller } = compose({
+      library: await cloudLibrary({ transcriptionEngine: 'ElevenLabs' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'fake-key' }),
+      fakeNative: true,
+      env: { VOZELLA_FAKE_ASR_PHRASES: 'uno dos tres cuatro' },
+      fetch: fake.fetch,
+      socket: sockets.factory,
+      audio,
+      broadcast: (channel, payload) => {
+        if (channel.name === 'transcription.liveUpdate') updates.push(payload as never);
+      },
+    });
+    expect(await controller.status()).toMatchObject({ engine: 'ElevenLabs', ready: true });
+    await controller.startLive(null);
+    await second();
+    await second();
+    // Word by word: the text on screen grows before any of it is committed.
+    expect(updates[0]?.committedText).toBe('');
+    expect(updates.length).toBeGreaterThan(1);
+    const draft = await controller.stopLive();
+    expect(draft).toMatch(/^\[00:00\.00-00:01\.90\] \S+ \S+ \S+ \S+$/);
+    expect(controller.liveDraftIsFinal).toBe(true);
+    // An imported file goes to the fake upload client. Neither opened a connection.
+    const text = await controller.transcribeFile({ audioPath: wav, recordedAtMs: null });
+    expect(text).toMatch(/^\[00:00\.00-00:01\.90\] \S+ \S+ \S+ \S+$/);
+    expect(fake.calls).toHaveLength(0);
+    expect(sockets.sockets).toHaveLength(0);
+  });
 
   it('fake native: the session failure the environment asks for stops the live text with its reason', async () => {
     const { audio, second } = recordingAudio();
     const { controller } = compose({
-      library: await cloudLibrary({ transcriptionEngine: 'Deepgram' }),
-      apiKeys: new FakeApiKeyStore({ Deepgram: 'dg-fake' }),
+      library: await cloudLibrary({ transcriptionEngine: 'ElevenLabs' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'xi-fake' }),
       fakeNative: true,
       env: { VOZELLA_FAKE_STREAM_FAIL: 'KeyInvalid' },
       audio,
@@ -363,12 +356,12 @@ describe('composeTranscription: cloud transcription engines', () => {
     const { audio, second } = recordingAudio();
     const { controller } = compose({
       library: await cloudLibrary({
-        transcriptionEngine: 'Deepgram',
-        // Saved while Groq was the engine: it must not reach Deepgram.
+        transcriptionEngine: 'ElevenLabs',
+        // Saved while another provider was the engine: it must not reach ElevenLabs.
         cloudTranscriptionModelId: 'whisper-large-v3-turbo',
         transcriptionLanguage: 'es',
       }),
-      apiKeys: new FakeApiKeyStore({ Deepgram: 'dg-stored-key' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'xi-stored-key' }),
       fakeNative: false,
       fetch: fake.fetch,
       socket: sockets.factory,
@@ -379,68 +372,25 @@ describe('composeTranscription: cloud transcription engines', () => {
     expect(sockets.sockets).toHaveLength(1);
     const socket = sockets.sockets[0];
     const url = new URL(socket?.url ?? '');
-    expect(url.origin + url.pathname).toBe('wss://api.deepgram.com/v1/listen');
-    expect(url.searchParams.get('model')).toBe('nova-3');
-    expect(url.searchParams.get('sample_rate')).toBe('16000');
-    expect(socket?.headers).toEqual({ Authorization: 'Token dg-stored-key' });
-    // The audio that waited for the open goes out as soon as the session takes it.
+    expect(url.origin + url.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime');
+    expect(url.searchParams.get('model_id')).toBe('scribe_v2_realtime');
+    expect(url.searchParams.get('audio_format')).toBe('pcm_16000');
+    expect(socket?.headers).toEqual({ 'xi-api-key': 'xi-stored-key' });
+    // The audio that waited for the session goes out as soon as the session takes it.
     socket?.open();
-    expect(socket?.sentAudio.length).toBeGreaterThan(0);
+    socket?.message({ message_type: 'session_started', session_id: 's', config: {} });
+    expect(socket?.sent.length).toBeGreaterThan(0);
     // Nothing is uploaded while the take records.
     expect(fake.calls).toHaveLength(0);
     const stopping = controller.stopLive();
     await vi.waitFor(() => {
-      expect(socket?.sentTypes).toContain('CloseStream');
+      expect(
+        socket?.sent.some((frame) => typeof frame === 'string' && frame.includes('"commit":true')),
+      ).toBe(true);
     });
-    socket?.serverClose(1000);
+    socket?.message({ message_type: 'committed_transcript_with_timestamps', text: '', words: [] });
     await stopping;
     expect(fake.calls).toHaveLength(0);
-  });
-
-  it('the app: a streaming engine uploads a finished recording to the prerecorded endpoint', async () => {
-    const sockets = new ScriptedLiveSockets();
-    const fake = new FakeFetch({
-      chunks: [
-        JSON.stringify({
-          metadata: { duration: 2 },
-          results: {
-            channels: [
-              {
-                alternatives: [
-                  {
-                    transcript: 'Hola a todos.',
-                    words: [
-                      { word: 'hola', start: 0.1, end: 0.4, punctuated_word: 'Hola' },
-                      { word: 'a', start: 0.5, end: 0.6, punctuated_word: 'a' },
-                      { word: 'todos', start: 0.7, end: 1.4, punctuated_word: 'todos.' },
-                    ],
-                  },
-                ],
-              },
-            ],
-          },
-        }),
-      ],
-    });
-    const { controller } = compose({
-      library: await cloudLibrary({
-        transcriptionEngine: 'Deepgram',
-        cloudTranscriptionModelId: 'whisper-large-v3-turbo',
-        transcriptionLanguage: 'es',
-      }),
-      apiKeys: new FakeApiKeyStore({ Deepgram: 'dg-stored-key' }),
-      fakeNative: false,
-      fetch: fake.fetch,
-      socket: sockets.factory,
-    });
-    const text = await controller.transcribeFile({ audioPath: wav, recordedAtMs: null });
-    expect(text).toBe('[00:00.10-00:01.40] Hola a todos.');
-    expect(fake.calls).toHaveLength(1);
-    const url = new URL(fake.calls[0]?.url ?? '');
-    expect(url.origin + url.pathname).toBe('https://api.deepgram.com/v1/listen');
-    expect(url.searchParams.get('model')).toBe('nova-3');
-    expect(fake.calls[0]?.headers.authorization).toBe('Token dg-stored-key');
-    expect(sockets.sockets).toHaveLength(0);
   });
 
   it('the app: an API failure is worded with its own sentence, other failures as before', async () => {
@@ -448,7 +398,7 @@ describe('composeTranscription: cloud transcription engines', () => {
     const translate: TranslateFn = (key, ...args) => [key, ...args.map(String)].join('|');
     const formatFailure = vi.fn(() => 'other failure');
     const library = await cloudLibrary({
-      transcriptionEngine: 'Groq',
+      transcriptionEngine: 'ElevenLabs',
       selectedSummaryProvider: null,
     });
     const meeting = {
@@ -466,7 +416,7 @@ describe('composeTranscription: cloud transcription engines', () => {
     const finished: unknown[] = [];
     const { controller } = compose({
       library,
-      apiKeys: new FakeApiKeyStore({ Groq: 'gsk-wrong' }),
+      apiKeys: new FakeApiKeyStore({ ElevenLabs: 'xi-wrong' }),
       fakeNative: false,
       fetch: fake.fetch,
       translate,
@@ -481,7 +431,7 @@ describe('composeTranscription: cloud transcription engines', () => {
     });
     expect(finished[0]).toMatchObject({
       outcome: 'Failed',
-      message: 'Error_TranscriptionFailedAudioKept|Ui_ApiKeyInvalid|Groq',
+      message: 'Error_TranscriptionFailedAudioKept|Ui_ApiKeyInvalid|ElevenLabs',
     });
     expect(formatFailure).not.toHaveBeenCalled();
   });

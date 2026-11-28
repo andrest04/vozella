@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { API_PROVIDER_KINDS } from '../library/settings';
+import { API_PROVIDER_KINDS, parseSettingsJson, serializeSettings } from '../library/settings';
 import { API_ENGINES } from './api-providers';
 import {
   TRANSCRIPTION_PROVIDERS,
@@ -13,6 +13,7 @@ import {
   cloudTranscriptionProvider,
   isCloudTranscriptionKind,
   LOCAL_TRANSCRIPTION_ENGINE,
+  REMOVED_CLOUD_TRANSCRIPTION_KINDS,
   resolveCloudTranscriptionModel,
   resolveTranscriptionEngine,
   TRANSCRIPTION_ENGINE_KINDS,
@@ -199,10 +200,11 @@ describe('the transcription engine setting', () => {
     [null, 'Local'],
     ['', 'Local'],
     ['Local', 'Local'],
-    ['Groq', 'Groq'],
-    ['OpenAi', 'OpenAi'],
-    ['Deepgram', 'Deepgram'],
     ['ElevenLabs', 'ElevenLabs'],
+    // A provider that was removed is Local too, not another cloud provider.
+    ['Groq', 'Local'],
+    ['OpenAi', 'Local'],
+    ['Deepgram', 'Local'],
     // An API engine that cannot transcribe, another case, or anything unknown is Local.
     ['Anthropic', 'Local'],
     ['groq', 'Local'],
@@ -211,5 +213,30 @@ describe('the transcription engine setting', () => {
     ['Whisper', 'Local'],
   ] as const)('reads %j as %s', (saved, kind) => {
     expect(resolveTranscriptionEngine({ transcriptionEngine: saved })).toBe(kind);
+  });
+});
+
+describe('a settings file saved with a transcription provider that was removed', () => {
+  it.each([
+    ['Groq', 'whisper-large-v3-turbo'],
+    ['OpenAi', 'whisper-1'],
+    ['Deepgram', 'nova-3'],
+  ])('%s loads and transcribes on this PC, never on another cloud provider', (engine, model) => {
+    const { settings, raw } = parseSettingsJson(
+      JSON.stringify({ transcriptionEngine: engine, cloudTranscriptionModelId: model }),
+    );
+    expect(resolveTranscriptionEngine(settings)).toBe(LOCAL_TRANSCRIPTION_ENGINE);
+    // The file is not rewritten behind the user's back: the saved values survive a re-save.
+    expect(JSON.parse(serializeSettings(raw))).toMatchObject({
+      transcriptionEngine: engine,
+      cloudTranscriptionModelId: model,
+    });
+  });
+
+  it('names the removed kinds, none of which is offered any more', () => {
+    expect([...REMOVED_CLOUD_TRANSCRIPTION_KINDS]).toEqual(['Groq', 'OpenAi', 'Deepgram']);
+    for (const kind of REMOVED_CLOUD_TRANSCRIPTION_KINDS) {
+      expect(resolveTranscriptionEngine({ transcriptionEngine: kind })).toBe('Local');
+    }
   });
 });

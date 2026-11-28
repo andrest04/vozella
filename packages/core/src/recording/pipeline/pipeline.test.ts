@@ -258,7 +258,7 @@ describe('offline pass', () => {
   it('a cloud engine that lost its key during the take names the key, not an install', async () => {
     const h = createPipelineHarness({
       transcriber: { ready: false },
-      settings: { transcriptionEngine: 'OpenAi' },
+      settings: { transcriptionEngine: 'ElevenLabs' },
     });
     const out = await h.pipeline.run(makeRequest(), h.host, h.cancel);
     expect(out.kind).toBe('saved-without-transcript');
@@ -266,7 +266,7 @@ describe('offline pass', () => {
       {
         kind: 'savedWithoutTranscript',
         meetingId: TEST_MEETING_ID,
-        message: { key: 'Ui_CloudTranscriptionKeyMissingAudioKept', args: ['OpenAI'] },
+        message: { key: 'Ui_CloudTranscriptionKeyMissingAudioKept', args: ['ElevenLabs'] },
       },
     ]);
     expect(h.transcriber.calls).toHaveLength(0);

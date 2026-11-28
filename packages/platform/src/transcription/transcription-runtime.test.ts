@@ -88,13 +88,14 @@ describe('TranscriptionRuntime: the selected engine', () => {
 
   it('is the cloud engine the setting names, ready with that key and no local model', async () => {
     const { runtime, settings, keys } = setup({ localReady: false });
-    await settings.update({ transcriptionEngine: 'Groq' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     const engine = await runtime.engine();
-    expect(engine.kind).toBe('Groq');
+    expect(engine.kind).toBe('ElevenLabs');
     expect(await engine.isReady()).toBe(false);
+    // The key of a summary engine is not the key of the transcription provider.
     await keys.set('OpenAi', 'sk-other');
     expect(await engine.isReady()).toBe(false);
-    await keys.set('Groq', 'gsk-test');
+    await keys.set('ElevenLabs', 'xi-test');
     expect(await engine.isReady()).toBe(true);
     // The local engine is still not installed: nothing was downloaded for the cloud one.
     expect(runtime.installer.isReady()).toBe(false);
@@ -102,17 +103,20 @@ describe('TranscriptionRuntime: the selected engine', () => {
 
   it('stays local when the build wires no cloud engines', async () => {
     const { runtime, settings } = setup({ cloud: false });
-    await settings.update({ transcriptionEngine: 'Groq' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     expect((await runtime.engine()).kind).toBe('Local');
   });
 
   it('picks the engine when a pass starts: the next pass follows a changed setting', async () => {
     const { runtime, settings, engine, clients, made } = setup();
-    await settings.update({ transcriptionEngine: 'Groq', cloudTranscriptionModelId: 'whisper-x' });
+    await settings.update({
+      transcriptionEngine: 'ElevenLabs',
+      cloudTranscriptionModelId: 'scribe_v3',
+    });
     const text = await offline(runtime);
     expect(text).toBe('[00:00.00-00:01.90] uno dos tres cuatro');
-    expect(clients.map((entry) => entry.kind)).toEqual(['Groq']);
-    expect(clients[0]?.settings.cloudTranscriptionModelId).toBe('whisper-x');
+    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs']);
+    expect(clients[0]?.settings.cloudTranscriptionModelId).toBe('scribe_v3');
     expect(made[0]?.requests).toHaveLength(1);
     expect(engine.recognizers).toHaveLength(0);
 
@@ -121,14 +125,14 @@ describe('TranscriptionRuntime: the selected engine', () => {
     expect(engine.recognizers).toHaveLength(1);
     expect(clients).toHaveLength(1);
 
-    await settings.update({ transcriptionEngine: 'OpenAi' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     await offline(runtime);
-    expect(clients.map((entry) => entry.kind)).toEqual(['Groq', 'OpenAi']);
+    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs', 'ElevenLabs']);
   });
 
   it('a pass keeps the engine it started with when the setting changes under it', async () => {
     const { runtime, settings, engine, made } = setup();
-    await settings.update({ transcriptionEngine: 'Groq' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     await runtime.live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
     await settings.update({ transcriptionEngine: 'Local' });
     runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
@@ -141,16 +145,15 @@ describe('TranscriptionRuntime: the selected engine', () => {
 });
 
 describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
-  /** Deepgram (or `kind`) selected with its key, and a streaming provider the test chooses. */
+  /** ElevenLabs selected with its key, and a streaming provider the test chooses. */
   async function streamingRuntime(
     options: {
       streaming?: StreamingSpeechProvider | null;
       key?: boolean;
       audioSeconds?: number;
-      kind?: 'Deepgram' | 'ElevenLabs';
     } = {},
   ) {
-    const kind = options.kind ?? 'Deepgram';
+    const kind = 'ElevenLabs';
     const engine = new FakeAsrEngine();
     const settings = new InMemorySettingsStore();
     await settings.update({ transcriptionEngine: kind });
@@ -200,11 +203,11 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
   it('is ready with its key and nothing else, like every cloud engine', async () => {
     const { runtime, keys, asked, clients } = await streamingRuntime({ key: false });
     const engine = await runtime.engine();
-    expect(engine.kind).toBe('Deepgram');
+    expect(engine.kind).toBe('ElevenLabs');
     expect(await engine.isReady()).toBe(false);
     await keys.set('Groq', 'gsk-other');
     expect(await engine.isReady()).toBe(false);
-    await keys.set('Deepgram', 'dg-test');
+    await keys.set('ElevenLabs', 'xi-test');
     expect(await (await runtime.engine()).isReady()).toBe(true);
     // Asking is free: nothing is built, opened or uploaded until a pass starts.
     expect(asked).toEqual([]);
@@ -230,34 +233,15 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     // Nothing was lost, so the draft is the transcript and the pass after Stop can be skipped.
     expect(runtime.live.lastDraftIsComplete).toBe(true);
     expect(runtime.status.lastLiveDrops).toEqual({ droppedMs: 0, totalMs: 2_500 });
-    expect(asked).toEqual(['Deepgram']);
-    expect(clients).toEqual([]);
-    expect(engine.recognizers).toHaveLength(0);
-  });
-
-  it('ElevenLabs streams its live pass too, and uploads the pass after Stop', async () => {
-    const { runtime, clients, asked } = await streamingRuntime({ kind: 'ElevenLabs' });
-    expect((await runtime.engine()).kind).toBe('ElevenLabs');
-    const updates: { committedText: string }[] = [];
-    runtime.live.onTranscriptUpdated((update) => updates.push(update));
-    await startLive(runtime);
-    for (let i = 0; i < 5; i += 1) {
-      runtime.live.pushFrame(new Float32Array(RATE / 2).fill(0.25), RATE);
-    }
-    await vi.waitFor(() => {
-      expect(updates.at(-1)?.committedText).toBe('[00:00.00-00:01.90] uno dos tres cuatro');
-    });
-    await runtime.live.stop();
     expect(asked).toEqual(['ElevenLabs']);
     expect(clients).toEqual([]);
-    expect(await offline(runtime)).toBe('[00:00.00-00:01.90] alfa beta gamma delta');
-    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs']);
+    expect(engine.recognizers).toHaveLength(0);
   });
 
   it('the pass after Stop and an imported file upload the recording, with no session', async () => {
     const { runtime, clients, asked, engine } = await streamingRuntime();
     expect(await offline(runtime)).toBe('[00:00.00-00:01.90] alfa beta gamma delta');
-    expect(clients.map((entry) => entry.kind)).toEqual(['Deepgram']);
+    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs']);
     expect(clients[0]?.client.requests).toHaveLength(1);
     expect(asked).toEqual([]);
     expect(engine.recognizers).toHaveLength(0);
@@ -272,7 +256,7 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     await vi.waitFor(() => {
       expect(failures).toHaveLength(1);
     });
-    expect(failures[0]).toMatchObject({ engine: 'Deepgram', error: { kind: 'KeyInvalid' } });
+    expect(failures[0]).toMatchObject({ engine: 'ElevenLabs', error: { kind: 'KeyInvalid' } });
     // The session is over, the live pass is not: later audio is taken and counted as lost.
     expect(runtime.live.isRunning).toBe(true);
     runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
@@ -289,7 +273,7 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     await startLive(runtime);
     runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
     await runtime.live.stop();
-    expect(failures).toMatchObject([{ engine: 'Deepgram', error: { kind: 'QuotaExceeded' } }]);
+    expect(failures).toMatchObject([{ engine: 'ElevenLabs', error: { kind: 'QuotaExceeded' } }]);
   });
 
   it('a connection that drops mid-recording says nothing, counts the lost audio, and the pass after Stop uploads', async () => {
@@ -327,7 +311,7 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     expect(runtime.status.lastLiveDrops).toEqual({ droppedMs: 2_000, totalMs: 3_000 });
     expect(clients).toEqual([]);
     expect(await offline(runtime)).toBe('[00:00.00-00:01.90] alfa beta gamma delta');
-    expect(clients.map((entry) => entry.kind)).toEqual(['Deepgram']);
+    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs']);
   });
 
   it('a session that never opens is given up on the streaming timer, whatever clock paces the uploads', async () => {
@@ -352,27 +336,19 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     await startLive(runtime);
     runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
     expect(await runtime.live.stop()).toBe('[00:00.00-00:00.90] alfa beta');
-    expect(clients.map((entry) => entry.kind)).toEqual(['Deepgram']);
-  });
-
-  it('an engine whose live text comes in pieces is never asked for a streaming provider', async () => {
-    const { runtime, settings, keys, asked, clients } = await streamingRuntime();
-    await keys.set('Groq', 'gsk-test');
-    await settings.update({ transcriptionEngine: 'Groq' });
-    await startLive(runtime);
-    runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
-    await runtime.live.stop();
-    expect(asked).toEqual([]);
-    expect(clients.map((entry) => entry.kind)).toEqual(['Groq']);
+    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs']);
   });
 });
 
 describe('TranscriptionRuntime: a live pass that cannot go on', () => {
-  /** A live pass on Groq whose every upload fails with `failWith`, fed one piece of audio. */
+  /**
+   * A live pass on ElevenLabs with no streaming provider, so its text arrives in pieces, whose
+   * every upload fails with `failWith`, fed one piece of audio.
+   */
   async function failingLivePass(failWith: string) {
     const engine = new FakeAsrEngine();
     const settings = new InMemorySettingsStore();
-    await settings.update({ transcriptionEngine: 'Groq' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     const runtime = new TranscriptionRuntime({
       transcriptionModelsDirectory: 'unused',
       nemoSpeechDirectory: 'unused',
@@ -382,7 +358,7 @@ describe('TranscriptionRuntime: a live pass that cannot go on', () => {
       stores: { models: new FakeModelStore(), runtimes: new FakeRuntimeStore() },
       settings,
       cloud: {
-        keys: new FakeApiKeyStore({ Groq: 'k' }),
+        keys: new FakeApiKeyStore({ ElevenLabs: 'k' }),
         client: () => new FakeSpeechToTextClient({ failWith }),
         timer: new FakeSpeechTimer(),
       },
@@ -398,7 +374,7 @@ describe('TranscriptionRuntime: a live pass that cannot go on', () => {
   it('tells its listeners when the provider refuses the key, with the engine and the failure', async () => {
     const { failures } = await failingLivePass('KeyInvalid');
     expect(failures).toHaveLength(1);
-    expect(failures[0]).toMatchObject({ engine: 'Groq', error: { kind: 'KeyInvalid' } });
+    expect(failures[0]).toMatchObject({ engine: 'ElevenLabs', error: { kind: 'KeyInvalid' } });
   });
 
   it('says nothing for a failure that only leaves a gap', async () => {
@@ -437,7 +413,7 @@ describe('TranscriptionRuntime: cloud passes', () => {
       stores: { models: new FakeModelStore(), runtimes: new FakeRuntimeStore() },
       settings,
       cloud: {
-        keys: new FakeApiKeyStore({ Groq: 'k', OpenAi: 'k' }),
+        keys: new FakeApiKeyStore({ ElevenLabs: 'k' }),
         client: options.client ?? (() => new FakeSpeechToTextClient()),
         timer,
       },
@@ -445,27 +421,6 @@ describe('TranscriptionRuntime: cloud passes', () => {
     });
     return { runtime, settings, timer };
   }
-
-  it('a live pass and the pass after it share the request pacing of their provider', async () => {
-    const { runtime, settings, timer } = cloudRuntime();
-    await settings.update({ transcriptionEngine: 'Groq' });
-    await runtime.live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
-    await runtime.live.stop();
-    expect(timer.waits).toEqual([]);
-    await offline(runtime);
-    // The offline request waited for the slot after the live one: one limit, one pacer.
-    expect(timer.waits).toEqual([3_000]);
-  });
-
-  it('each provider has its own pacing', async () => {
-    const { runtime, settings, timer } = cloudRuntime();
-    await settings.update({ transcriptionEngine: 'Groq' });
-    await offline(runtime);
-    await settings.update({ transcriptionEngine: 'OpenAi' });
-    await offline(runtime);
-    expect(timer.waits).toEqual([]);
-  });
 
   it('Stop gives the live pass a deadline, then cuts it off and says the draft is not whole', async () => {
     const waits: number[] = [];
@@ -480,7 +435,7 @@ describe('TranscriptionRuntime: cloud passes', () => {
           cancel.onCancel(resolve);
         }),
     });
-    await settings.update({ transcriptionEngine: 'Groq' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     await runtime.live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
     runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
     let draft: string | null = null;
@@ -501,7 +456,7 @@ describe('TranscriptionRuntime: cloud passes', () => {
 
   it('the punctuation of the provider is in the stamped lines of a long recording', async () => {
     const { runtime, settings } = cloudRuntime({ audioSeconds: 40 });
-    await settings.update({ transcriptionEngine: 'Groq' });
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
     const lines = (await offline(runtime)).split('\n');
     // 40 s is more than one 30 s line, so the lines are rebuilt from the words.
     expect(lines).toHaveLength(2);
