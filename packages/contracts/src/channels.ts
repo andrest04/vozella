@@ -82,7 +82,6 @@ export const requestChannels = {
   [projects.projectsSetInstructions.name]: projects.projectsSetInstructions,
   [projects.projectsDelete.name]: projects.projectsDelete,
   [projects.projectsFilesPick.name]: projects.projectsFilesPick,
-  [projects.projectsFilesAdd.name]: projects.projectsFilesAdd,
   [projects.projectsFilesRemove.name]: projects.projectsFilesRemove,
   [projects.projectsMigrationReport.name]: projects.projectsMigrationReport,
   [projects.projectsDismissMigrationReport.name]: projects.projectsDismissMigrationReport,

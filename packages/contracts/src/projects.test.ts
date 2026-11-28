@@ -6,7 +6,6 @@ import {
   projectsCreate,
   projectsDelete,
   projectsDismissMigrationReport,
-  projectsFilesAdd,
   projectsFilesPick,
   projectsFilesRemove,
   projectsGet,
@@ -51,7 +50,6 @@ describe('project contracts', () => {
       'projects.setInstructions',
       'projects.delete',
       'projects.files.pick',
-      'projects.files.add',
       'projects.files.remove',
       'projects.migrationReport',
       'projects.dismissMigrationReport',
@@ -170,16 +168,7 @@ describe('project contracts', () => {
     );
   });
 
-  it('files.add takes one to ten paths; pick takes only the project', () => {
-    const paths = (n: number) => Array.from({ length: n }, (_, i) => `C:\\f\\${String(i)}.txt`);
-    expect(projectsFilesAdd.input.safeParse({ projectId: ID, paths: paths(1) }).success).toBe(true);
-    expect(projectsFilesAdd.input.safeParse({ projectId: ID, paths: paths(10) }).success).toBe(
-      true,
-    );
-    expect(projectsFilesAdd.input.safeParse({ projectId: ID, paths: paths(11) }).success).toBe(
-      false,
-    );
-    expect(projectsFilesAdd.input.safeParse({ projectId: ID, paths: [] }).success).toBe(false);
+  it('files.pick takes only the project', () => {
     expect(projectsFilesPick.input.safeParse({ projectId: ID }).success).toBe(true);
     expect(projectsFilesPick.input.safeParse({ projectId: ID, paths: [] }).success).toBe(false);
   });
@@ -192,7 +181,7 @@ describe('project contracts', () => {
     ];
     expect(projectsFilesPick.output.parse({ results })).toEqual({ results });
     expect(
-      projectsFilesAdd.output.safeParse({ results: [{ ok: false, name: 'x', reason: 'nope' }] })
+      projectsFilesPick.output.safeParse({ results: [{ ok: false, name: 'x', reason: 'nope' }] })
         .success,
     ).toBe(false);
     expect(projectsFilesRemove.output.parse({ removed: true })).toEqual({ removed: true });

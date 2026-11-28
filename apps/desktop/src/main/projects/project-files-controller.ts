@@ -26,8 +26,7 @@ const CONTEXT_EXTENSIONS = ATTACHMENT_EXTENSIONS.filter(
 
 /**
  * Adds and removes the context files of a project. The page never sees a storage path: picking
- * happens here, and every path (picked or dropped) is validated again by the store before it is
- * read.
+ * happens here, and every picked path is validated again by the store before it is read.
  */
 export class ProjectFilesController {
   constructor(private readonly deps: ProjectFilesControllerDeps) {}

@@ -37,7 +37,7 @@ function setup() {
 }
 
 describe('project file handlers', () => {
-  it('picks, adds and removes through the controller', async () => {
+  it('picks and removes through the controller', async () => {
     const { call, events } = setup();
     const picked = (await call('projects.files.pick', { projectId: PROJECT })) as {
       ok: boolean;
@@ -53,7 +53,7 @@ describe('project file handlers', () => {
 
   it('rejects a path-shaped project id before it reaches the store', async () => {
     const { call, files } = setup();
-    const result = await call('projects.files.add', { projectId: '../x', paths: ['C:/a.txt'] });
+    const result = await call('projects.files.pick', { projectId: '../x' });
     expect(result).toMatchObject({ ok: false });
     expect(await files.list('../x')).toEqual([]);
   });
