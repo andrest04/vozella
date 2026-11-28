@@ -289,7 +289,6 @@
   "Settings_CodexEffort.Description": "low, medium, high o xhigh.",
   "RecordPage_LiveAsk.PlaceholderText": "Escribe una pregunta y presiona Ctrl+Enter",
   "RecordPage_LiveAsk.AutomationProperties.Name": "Escribir una pregunta",
-  "RecordPage_LiveAskTooltip": "Presiona Ctrl+Enter para preguntar",
   "RecordPage_LiveAnswerProgress.AutomationProperties.Name": "Respondiendo",
   "RecordPage_LiveAnswerError.Title": "No se pudo responder",
   "RecordPage_LiveAnswerEmpty": "La respuesta llegó vacía.",

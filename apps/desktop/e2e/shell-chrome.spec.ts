@@ -271,15 +271,6 @@ test('Ctrl+P pauses, Ctrl+R stops, and the tooltips show key caps', async () => 
   await page.keyboard.press('Control+p');
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
 
-  // Ctrl+Enter in the live ask box asks; the chat composer does not see it.
-  const ask = page.getByTestId('TxtLiveAsk');
-  const chatRows = page.getByTestId('ListMeetingChat').getByRole('listitem');
-  await ask.fill('What did we decide?');
-  const chatBefore = await chatRows.count();
-  await ask.press('Control+Enter');
-  await expect(ask).toBeFocused();
-  expect(await chatRows.count()).toBe(chatBefore);
-
   await page.keyboard.press('Control+r');
   await expect(page.getByTestId('result-card')).toBeVisible({ timeout: 60_000 });
   fs.rmSync(flag, { force: true });

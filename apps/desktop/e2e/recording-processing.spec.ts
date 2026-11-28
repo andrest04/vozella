@@ -12,8 +12,9 @@ import {
 } from './launch';
 
 // R11 in the real window on the fake native build: the processing bar and its Cancel, the quiet
-// Cancel summary after the hand-off, the retry action, the typed live ask with its answer card and
-// the app close dialogs. Screenshots (VOZELLA_SCREENSHOTS=1) go to docs/screenshots/recording.
+// Cancel summary after the hand-off, the retry action and the app close dialogs. Questions during a
+// take are asked from the pill (pill-panel specs) and the AI panel (live-questions), not from the
+// Record page. Screenshots (VOZELLA_SCREENSHOTS=1) go to docs/screenshots/recording.
 
 const outDir = path.resolve(__dirname, '../../../docs/screenshots/recording');
 const shots = process.env.VOZELLA_SCREENSHOTS === '1';
@@ -21,21 +22,18 @@ const MODEL = 'Llama-3.2-1B-Instruct-Q4_K_M.gguf';
 
 test.describe.configure({ mode: 'serial', timeout: 150_000 });
 
-const seed = (provider: 'Local' | 'ClaudeCode') => (root: string) => {
+const seed = (root: string): void => {
   fs.mkdirSync(path.join(root, 'app'), { recursive: true });
   fs.writeFileSync(
     path.join(root, 'app', 'settings.json'),
-    JSON.stringify({ selectedSummaryProvider: provider, selectedSummaryModelId: MODEL }),
+    JSON.stringify({ selectedSummaryProvider: 'Local', selectedSummaryModelId: MODEL }),
   );
 };
 
-async function open(
-  env: Record<string, string>,
-  provider: 'Local' | 'ClaudeCode' = 'Local',
-): Promise<{ launched: LaunchedApp; page: Page }> {
+async function open(env: Record<string, string>): Promise<{ launched: LaunchedApp; page: Page }> {
   const launched = await launchApp(
     { ...readyEnv, VOZELLA_E2E_SHOW: shots ? '1' : '0', ...env },
-    seed(provider),
+    seed,
   );
   const page = await launched.app.firstWindow();
   await expect(page.getByRole('navigation')).toBeVisible();
@@ -150,75 +148,13 @@ test('after the hand-off the summary can be cancelled from the result card', asy
   }
 });
 
-test('a typed question during a take is answered in the side panel, with the web toggle kept', async () => {
-  const { launched, page } = await open({ VOZELLA_FAKE_SUMMARY_DELAY_MS: '600' }, 'ClaudeCode');
-  try {
-    await startTake(page, 'Ask check');
-    const box = page.getByRole('textbox', { name: 'Type a question' });
-    await expect(box).toHaveAttribute('id', 'TxtLiveAsk');
-    await expect(box).toHaveAttribute('placeholder', 'Type a question, then press Ctrl+Enter');
-    const toggle = page.getByRole('button', { name: 'Search the web for the answer' });
-    await expect(toggle).toBeEnabled({ timeout: 15_000 });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await box.fill('What did we decide about the budget?');
-    await box.press('Enter');
-    await expect(page.getByTestId('answer-card')).toHaveCount(0);
-    await box.press('Control+Enter');
-    await expect(page.getByRole('progressbar', { name: 'Answering' })).toBeVisible();
-    const card = page.getByTestId('answer-card');
-    await expect(card).toContainText('The team went over the plan', { timeout: 30_000 });
-    await expect(card.getByRole('heading', { name: 'Answer' })).toBeVisible();
-    await expect(card).not.toContainText('Searched the web');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await box.press('Control+Enter');
-    await expect(card).toContainText('Searched the web', { timeout: 30_000 });
-    expect(await serious(page)).toEqual([]);
-    await page.mouse.move(700, 100);
-    await shot(page, 'live-ask-light.png');
-    await setTheme(page, 'dark');
-    // The page reloaded, so the answer is gone: ask again to draw the dark card.
-    const again = page.getByRole('textbox', { name: 'Type a question' });
-    await again.fill('Who owns the next step?');
-    await again.press('Control+Enter');
-    await expect(page.getByTestId('answer-card')).toContainText('The team went over the plan', {
-      timeout: 30_000,
-    });
-    await page.mouse.move(700, 100);
-    await shot(page, 'live-ask-dark.png');
-    // The toggle outlives the take.
-    await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(page.getByTestId('result-card')).toBeVisible({ timeout: 60_000 });
-    await startTake(page, 'Second take');
-    await expect(
-      page.getByRole('button', { name: 'Search the web for the answer' }),
-    ).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
-    await expect(page.getByTestId('answer-card')).toHaveCount(0);
-  } finally {
-    await closeApp(launched, page);
-  }
-});
-
-test('a failing provider shows Could not answer and the take goes on', async () => {
-  const { launched, page } = await open({ VOZELLA_FAKE_SUMMARY_FAIL: 'NotSignedIn' }, 'ClaudeCode');
-  try {
-    await startTake(page, 'Ask error');
-    const box = page.getByRole('textbox', { name: 'Type a question' });
-    await box.fill('Who owns the next step?');
-    await box.press('Control+Enter');
-    const error = page.getByRole('alert').filter({ hasText: 'Could not answer' });
-    await expect(error).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeEnabled();
-    await shot(page, 'live-ask-error-light.png');
-  } finally {
-    await closeApp(launched, page);
-  }
-});
-
 test('closing the window while recording asks first, and Keep recording keeps the take', async () => {
   const { launched, page } = await open({});
   try {
     await startTake(page, 'Close check');
+    // The Record page has no ask box of its own: the pill and the AI panel take the questions.
+    await expect(page.getByTestId('live-canvas')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Type a question' })).toHaveCount(0);
     // The pill window exists during a take and may be listed first: close the main window.
     await evaluateMain(launched.app, (main) => {
       main.close();

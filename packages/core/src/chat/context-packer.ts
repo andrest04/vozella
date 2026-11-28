@@ -348,7 +348,7 @@ const liveDigest = (digest: string | null | undefined): string | null =>
 /**
  * The part of the Live context that is not the transcript: title, notes, the project block and
  * the rolling digest, in that order, packed exactly as the Live chat scope does. The live ask
- * reuses it so the pill and the dock see what the chat sees. Null when there is nothing to say.
+ * reuses it so the pill sees what the chat sees. Null when there is nothing to say.
  * `projectBlock` is already packed (and neutralized) by `packProjectContext`.
  */
 export function packLiveSession(

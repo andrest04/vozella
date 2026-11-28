@@ -13,11 +13,9 @@ import { askLive } from './use-live-ask';
 
 export interface LiveQuestionsStore {
   readonly question: RecordingQuestionDto | null;
-  /** The Record dock shows the card; the AI panel then leaves it out to avoid a second copy. */
-  readonly docks: number;
 }
 
-const initial = (): LiveQuestionsStore => ({ question: null, docks: 0 });
+const initial = (): LiveQuestionsStore => ({ question: null });
 
 export const useLiveQuestionsStore = create<LiveQuestionsStore>(() => initial());
 
@@ -53,14 +51,6 @@ export async function answerQuestion(question: RecordingQuestionDto): Promise<bo
   return accepted;
 }
 
-/** The Record dock registers itself while it is on screen. Returns the unregister. */
-export function registerQuestionDock(): () => void {
-  set({ docks: get().docks + 1 });
-  return () => {
-    set({ docks: Math.max(0, get().docks - 1) });
-  };
-}
-
 const onKeyDown = (event: KeyboardEvent): void => {
   const question = get().question;
   if (question === null || !isAnswerQuestionShortcut(event)) return;
@@ -75,8 +65,8 @@ let connections = 0;
 let disconnect: (() => void) | null = null;
 
 /**
- * Listens to the cards and to Ctrl+Enter while a card holder is mounted. Counted, so the dock, the
- * AI panel and the pill share one subscription and one shortcut handler per window.
+ * Listens to the cards and to Ctrl+Enter while a card holder is mounted. Counted, so the card
+ * holders of a window (the AI panel, the pill) share one subscription and one shortcut handler.
  */
 export function connectLiveQuestions(): () => void {
   connections += 1;

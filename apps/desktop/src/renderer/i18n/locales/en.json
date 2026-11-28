@@ -289,7 +289,6 @@
   "Settings_CodexEffort.Description": "low, medium, high, or xhigh.",
   "RecordPage_LiveAsk.PlaceholderText": "Type a question, then press Ctrl+Enter",
   "RecordPage_LiveAsk.AutomationProperties.Name": "Type a question",
-  "RecordPage_LiveAskTooltip": "Press Ctrl+Enter to ask",
   "RecordPage_LiveAnswerProgress.AutomationProperties.Name": "Answering",
   "RecordPage_LiveAnswerError.Title": "Could not answer",
   "RecordPage_LiveAnswerEmpty": "The answer came back empty.",
