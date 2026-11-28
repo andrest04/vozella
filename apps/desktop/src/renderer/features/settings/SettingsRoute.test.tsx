@@ -26,7 +26,7 @@ const model = (fileName: string, displayName: string, extra: Record<string, unkn
   minRamGb: 6,
   speedKey: 'ModelSpeedFast',
   qualityKey: 'ModelQualityVeryGood',
-  useCaseKey: 'ModelUseCaseRecommendedDefault',
+  useCaseKey: 'ModelUseCaseModestPcs',
   fit: 'Recommended',
   recommended: false,
   legacy: false,
