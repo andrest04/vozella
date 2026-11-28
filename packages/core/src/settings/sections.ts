@@ -11,7 +11,6 @@ export type SettingsSectionId =
   | 'microphone'
   | 'meetingLanguage'
   | 'transcription'
-  | 'recording'
   | 'callDetection'
   | 'startup'
   | 'data'
@@ -55,13 +54,6 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     headingKey: 'Settings_Microphone.Text',
     owner: 'audio-capture',
     status: 'built',
-  },
-  {
-    id: 'recording',
-    tab: 'recording',
-    headingKey: 'Settings_Recording.Text',
-    owner: 'recording',
-    status: 'slot',
   },
   {
     id: 'callDetection',

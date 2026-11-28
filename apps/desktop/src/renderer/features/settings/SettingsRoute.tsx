@@ -90,7 +90,7 @@ export function SettingsRoute() {
         );
       case 'microphone':
         // Type at cursor works only while a take records, so it follows what is recorded. It
-        // is a block of its own in the tab's gap; `recording`, its natural slot, is not built.
+        // sits with the microphone in the Recording tab.
         return (
           <>
             <MicrophoneSection />

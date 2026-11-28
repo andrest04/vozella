@@ -23,7 +23,7 @@ describe('settings tabs', () => {
   it('hold the sections the owner chose for each', () => {
     const idsOf = (tab: string) =>
       SETTINGS_SECTIONS.filter((section) => section.tab === tab).map((section) => section.id);
-    expect(idsOf('recording')).toEqual(['microphone', 'recording', 'callDetection']);
+    expect(idsOf('recording')).toEqual(['microphone', 'callDetection']);
     expect(idsOf('transcription')).toEqual(['meetingLanguage', 'transcription']);
     expect(idsOf('summary')).toEqual(['summaryProvider']);
     expect(idsOf('general')).toEqual(['appearance', 'language', 'startup', 'data', 'about']);
@@ -43,7 +43,6 @@ describe('settings sections', () => {
   it('follow the meeting lifecycle: capture, then transcript and summary, then the app itself', () => {
     expect(SETTINGS_SECTIONS.map((s) => s.id)).toEqual([
       'microphone',
-      'recording',
       'callDetection',
       'meetingLanguage',
       'transcription',
@@ -66,9 +65,8 @@ describe('settings sections', () => {
     expect(own.every((s) => s.status === 'built')).toBe(true);
   });
 
-  it('blocks that wait for a module are slots with a named owner', () => {
-    const slots = SETTINGS_SECTIONS.filter((s) => s.status === 'slot');
-    expect(slots.map((s) => [s.id, s.owner])).toEqual([['recording', 'recording']]);
+  it('no block waits for a module: every section is built', () => {
+    expect(SETTINGS_SECTIONS.filter((s) => s.status === 'slot')).toEqual([]);
   });
 
   it('every id and message key is unique', () => {
