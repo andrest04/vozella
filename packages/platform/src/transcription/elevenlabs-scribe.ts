@@ -4,7 +4,6 @@ import {
   type SpeechToTextWord,
 } from '@vozella/core';
 import { deepgramSeconds, isJsonObject, secondsToMs } from './deepgram-listen';
-import { speechLanguageCode } from './openai-speech-to-text-client';
 
 /*
  * What ElevenLabs Scribe shares between its two forms: the upload of a finished piece
@@ -17,6 +16,12 @@ import { speechLanguageCode } from './openai-speech-to-text-client';
 
 /** Without a trailing slash. */
 export const ELEVENLABS_BASE_URL = 'https://api.elevenlabs.io/v1';
+
+/**
+ * Two minutes without a byte. A piece is at most about a minute of audio and the answer arrives
+ * whole, so this is far above a healthy call and well below the five minutes of a chat answer.
+ */
+export const SPEECH_TO_TEXT_TIMEOUT_MS = 2 * 60 * 1000;
 
 /** The header that carries the key, on the upload and on the WebSocket handshake alike. */
 export const ELEVENLABS_API_KEY_HEADER = 'xi-api-key';
@@ -56,8 +61,10 @@ export function elevenLabsLiveModel(batchModel: string): ElevenLabsLiveModel {
  * holds it: `es-US` is `es`. Null for `auto` or a blank value: the field is then left out and
  * Scribe detects the language itself.
  */
-export const elevenLabsLanguageCode = (language: string): string | null =>
-  speechLanguageCode(language);
+export function elevenLabsLanguageCode(language: string): string | null {
+  const code = language.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return code === '' || code === 'auto' ? null : code;
+}
 
 /**
  * The spoken words of a Scribe `words[]`, with times in milliseconds. Scribe also lists the

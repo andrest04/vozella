@@ -70,7 +70,6 @@ export * from './api-providers/api-provider-builder';
 export * from './api-keys/transcription-provider-keys';
 export * from './fakes/fake-api-key-store';
 export * from './fakes/fake-fetch';
-export * from './transcription/openai-speech-to-text-client';
 export * from './transcription/live-socket';
 export * from './transcription/deepgram-listen';
 export * from './transcription/deepgram-speech-to-text-client';

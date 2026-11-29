@@ -178,7 +178,7 @@ describe('library contracts', () => {
   });
 
   it('a settings patch can choose the transcription engine and its cloud model', () => {
-    const patch = { transcriptionEngine: 'Groq', cloudTranscriptionModelId: 'whisper-large-v3' };
+    const patch = { transcriptionEngine: 'ElevenLabs', cloudTranscriptionModelId: 'scribe_v3' };
     expect(settingsUpdate.input.safeParse({ patch }).success).toBe(true);
     // Back to the local engine and to the provider's default model.
     expect(

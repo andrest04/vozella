@@ -14,8 +14,8 @@ import {
   elevenLabsFailureFromHttpStatus,
   elevenLabsLanguageCode,
   elevenLabsWords,
+  SPEECH_TO_TEXT_TIMEOUT_MS,
 } from './elevenlabs-scribe';
-import { SPEECH_TO_TEXT_TIMEOUT_MS } from './openai-speech-to-text-client';
 
 export interface ElevenLabsSpeechToTextOptions {
   /** The provider name in errors. */

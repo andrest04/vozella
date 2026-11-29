@@ -20,7 +20,6 @@ import { elevenLabsLiveModel } from './elevenlabs-scribe';
 import { ElevenLabsSpeechToTextClient } from './elevenlabs-speech-to-text-client';
 import type { LiveKeyCheckRequest } from './live-key-check';
 import type { LiveSocketFactory } from './live-socket';
-import { OpenAiSpeechToTextClient } from './openai-speech-to-text-client';
 
 /**
  * How long the key check of a live session that never opened may take. Short, so the reason
@@ -74,8 +73,6 @@ export function createCloudSpeechToTextClient(
     ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
   };
   switch (CLOUD_TRANSCRIPTION_ENGINES[choice.kind].protocol) {
-    case 'openai-audio-transcriptions':
-      return new OpenAiSpeechToTextClient(options);
     case 'deepgram-listen':
       return new DeepgramSpeechToTextClient(options);
     case 'elevenlabs-scribe':
@@ -131,8 +128,6 @@ export function createStreamingSpeechProvider(
     ...(deps.socket ? { socket: deps.socket } : {}),
   });
   switch (CLOUD_TRANSCRIPTION_ENGINES[kind].protocol) {
-    case 'openai-audio-transcriptions':
-      return null;
     case 'deepgram-listen':
       return new DeepgramLiveSpeechProvider({
         ...live(),

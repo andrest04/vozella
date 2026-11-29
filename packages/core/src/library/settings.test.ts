@@ -259,17 +259,19 @@ describe('reading and writing', () => {
   });
 
   it('cloud transcription: the engine and its model are appended last once set, and round-trip', () => {
-    const patch = { transcriptionEngine: 'Groq', cloudTranscriptionModelId: 'whisper-large-v3' };
+    const patch = { transcriptionEngine: 'ElevenLabs', cloudTranscriptionModelId: 'scribe_v3' };
     const text = serializeSettings(
       applySettingsPatch({ selectedGroqModelId: 'openai/gpt-oss-120b' }, patch),
     );
     expect(parseSettingsJson(text).settings).toMatchObject(patch);
     const lines = text.split('\n');
-    expect(lines.at(-3)).toBe('  "transcriptionEngine": "Groq",');
-    expect(lines.at(-2)).toBe('  "cloudTranscriptionModelId": "whisper-large-v3"');
+    expect(lines.at(-3)).toBe('  "transcriptionEngine": "ElevenLabs",');
+    expect(lines.at(-2)).toBe('  "cloudTranscriptionModelId": "scribe_v3"');
     expect(text.indexOf('selectedGroqModelId')).toBeLessThan(text.indexOf('transcriptionEngine'));
-    const engineOnly = serializeSettings(applySettingsPatch({}, { transcriptionEngine: 'OpenAi' }));
-    expect(engineOnly).toContain('"transcriptionEngine": "OpenAi"');
+    const engineOnly = serializeSettings(
+      applySettingsPatch({}, { transcriptionEngine: 'ElevenLabs' }),
+    );
+    expect(engineOnly).toContain('"transcriptionEngine": "ElevenLabs"');
     expect(engineOnly).not.toContain('cloudTranscriptionModelId');
   });
 

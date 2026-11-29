@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { API_PROVIDER_KINDS, parseSettingsJson, serializeSettings } from '../library/settings';
-import { API_ENGINES } from './api-providers';
 import {
   TRANSCRIPTION_PROVIDERS,
   TRANSCRIPTION_PROVIDER_KINDS,
@@ -9,7 +8,6 @@ import {
   CLOUD_TRANSCRIPTION_ENGINES,
   CLOUD_TRANSCRIPTION_ENGINE_LIST,
   CLOUD_TRANSCRIPTION_KINDS,
-  CLOUD_TRANSCRIPTION_MAX_FILE_BYTES,
   cloudTranscriptionProvider,
   isCloudTranscriptionKind,
   LOCAL_TRANSCRIPTION_ENGINE,
@@ -20,10 +18,9 @@ import {
 } from './cloud-transcription-engines';
 
 describe('the cloud transcription engine table', () => {
-  it('offers Groq first, then Deepgram and ElevenLabs', () => {
-    expect([...CLOUD_TRANSCRIPTION_KINDS]).toEqual(['Groq', 'Deepgram', 'ElevenLabs']);
+  it('offers Deepgram, then ElevenLabs', () => {
+    expect([...CLOUD_TRANSCRIPTION_KINDS]).toEqual(['Deepgram', 'ElevenLabs']);
     expect(CLOUD_TRANSCRIPTION_ENGINE_LIST.map((engine) => engine.kind)).toEqual([
-      'Groq',
       'Deepgram',
       'ElevenLabs',
     ]);
@@ -38,11 +35,6 @@ describe('the cloud transcription engine table', () => {
   );
 
   it('declares the transcription models and the default of each provider', () => {
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Groq.models).toEqual([
-      'whisper-large-v3-turbo',
-      'whisper-large-v3',
-    ]);
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Groq.defaultModel).toBe('whisper-large-v3-turbo');
     expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.models).toEqual(['nova-3']);
     expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.modelNames).toEqual({ 'nova-3': 'Nova-3' });
     expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.defaultModel).toBe('nova-3');
@@ -71,14 +63,12 @@ describe('the cloud transcription engine table', () => {
         engine.liveText,
       ]),
     ).toEqual([
-      ['Groq', 'openai-audio-transcriptions', 'pieces'],
       ['Deepgram', 'deepgram-listen', 'streaming'],
       ['ElevenLabs', 'elevenlabs-scribe', 'streaming'],
     ]);
   });
 
   it('links the page of each provider where a key is created', () => {
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Groq.keyPageUrl).toBe('https://console.groq.com/keys');
     expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.keyPageUrl).toBe('https://console.deepgram.com/');
     expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.keyPageUrl).toBe(
       'https://elevenlabs.io/app/settings/api-keys',
@@ -94,12 +84,6 @@ describe('the cloud transcription engine table', () => {
   );
 
   it('records the limits the chunking engine must respect', () => {
-    expect(CLOUD_TRANSCRIPTION_MAX_FILE_BYTES).toBe(25 * 1024 * 1024);
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Groq.limits).toEqual({
-      requestsPerMinute: 20,
-      audioSecondsPerHour: 7200,
-      minBilledSeconds: 10,
-    });
     // Deepgram's docs give no request or audio quota: nothing is invented.
     expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.limits).toEqual({
       requestsPerMinute: null,
@@ -116,10 +100,6 @@ describe('the cloud transcription engine table', () => {
 });
 
 describe('where the name, the endpoint and the key of a cloud engine come from', () => {
-  it('Groq resolves to the API engine of the same kind', () => {
-    expect(cloudTranscriptionProvider('Groq')).toBe(API_ENGINES.Groq);
-  });
-
   it('Deepgram resolves to its transcription-only provider', () => {
     expect(cloudTranscriptionProvider('Deepgram')).toBe(TRANSCRIPTION_PROVIDERS.Deepgram);
     expect(cloudTranscriptionProvider('Deepgram').displayName).toBe('Deepgram');
@@ -132,41 +112,46 @@ describe('where the name, the endpoint and the key of a cloud engine come from',
 });
 
 describe('isCloudTranscriptionKind', () => {
-  it.each(['Groq', 'Deepgram', 'ElevenLabs'])('%s can transcribe', (kind) => {
+  it.each(['Deepgram', 'ElevenLabs'])('%s can transcribe', (kind) => {
     expect(isCloudTranscriptionKind(kind)).toBe(true);
   });
 
-  it.each(['OpenAi', 'Anthropic', 'Gemini', 'OpenAiCompatible', 'Local', '', null, undefined])(
-    '%s cannot',
-    (kind) => {
-      expect(isCloudTranscriptionKind(kind)).toBe(false);
-    },
-  );
+  it.each([
+    'Groq',
+    'OpenAi',
+    'Anthropic',
+    'Gemini',
+    'OpenAiCompatible',
+    'Local',
+    '',
+    null,
+    undefined,
+  ])('%s cannot', (kind) => {
+    expect(isCloudTranscriptionKind(kind)).toBe(false);
+  });
 });
 
 describe('resolveCloudTranscriptionModel', () => {
   it('uses the default when nothing is saved', () => {
-    expect(resolveCloudTranscriptionModel('Groq', null)).toBe('whisper-large-v3-turbo');
-    expect(resolveCloudTranscriptionModel('Groq', '  ')).toBe('whisper-large-v3-turbo');
+    expect(resolveCloudTranscriptionModel('ElevenLabs', '  ')).toBe('scribe_v2');
     expect(resolveCloudTranscriptionModel('Deepgram', null)).toBe('nova-3');
     expect(resolveCloudTranscriptionModel('ElevenLabs', null)).toBe('scribe_v2');
   });
 
   it('keeps a saved id the engine lists, trimmed', () => {
-    expect(resolveCloudTranscriptionModel('Groq', ' whisper-large-v3 ')).toBe('whisper-large-v3');
+    expect(resolveCloudTranscriptionModel('ElevenLabs', ' scribe_v3 ')).toBe('scribe_v3');
   });
 
   it('a model saved for another engine never reaches this one: it gets its own default', () => {
     // One setting holds the model of whichever engine was selected when it was saved.
     expect(resolveCloudTranscriptionModel('Deepgram', 'whisper-large-v3-turbo')).toBe('nova-3');
-    expect(resolveCloudTranscriptionModel('Groq', 'nova-3')).toBe('whisper-large-v3-turbo');
     expect(resolveCloudTranscriptionModel('ElevenLabs', 'nova-3')).toBe('scribe_v2');
     // A live model id is not a value of the setting: it names the batch model.
     expect(resolveCloudTranscriptionModel('ElevenLabs', 'scribe_v3_live')).toBe('scribe_v2');
   });
 
   it('an id no engine lists is not sent either', () => {
-    expect(resolveCloudTranscriptionModel('Groq', 'whisper-next')).toBe('whisper-large-v3-turbo');
+    expect(resolveCloudTranscriptionModel('ElevenLabs', 'whisper-next')).toBe('scribe_v2');
   });
 
   it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)('$kind resolves each of its own models', (engine) => {

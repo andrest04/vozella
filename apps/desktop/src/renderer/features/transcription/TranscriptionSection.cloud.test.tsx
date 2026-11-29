@@ -12,14 +12,14 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'vozella');
 });
 
-/** The local engine is on this PC; a cloud engine is selected and has no key. */
-const groqNoKey = {
+/** The local engine is on this PC; ElevenLabs is selected and has no key. */
+const elevenLabsNoKey = {
   ...baseStatus,
-  engine: 'Groq',
+  engine: 'ElevenLabs',
   ready: false,
   cloudNotReadyReason: 'key-missing',
 };
-const groqReady = { ...baseStatus, engine: 'Groq', ready: true };
+const elevenLabsReady = { ...baseStatus, engine: 'ElevenLabs', ready: true };
 
 const mount = (props = sectionProps(), locale: 'en' | 'es' = 'en') => {
   render(
@@ -44,10 +44,8 @@ describe('TranscriptionSection: the engine choice', () => {
       'true',
       'false',
       'false',
-      'false',
     ]);
     expect(within(group).getByRole('radio', { name: /^On this PC/ })).toBeChecked();
-    expect(within(group).getByRole('radio', { name: /^Groq/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /^Deepgram/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /^ElevenLabs/ })).not.toBeChecked();
     // Nothing about a cloud engine is shown while this PC transcribes.
@@ -60,12 +58,12 @@ describe('TranscriptionSection: the engine choice', () => {
     mount(sectionProps({ keys: ['ElevenLabs'] }));
     const group = await choice();
     // In the radio's own name for a screen reader, and as visible words beside it.
-    expect(within(group).getByRole('radio', { name: /^Groq.*Needs key/ })).toBeInTheDocument();
     expect(
       within(group).getByRole('radio', { name: /^ElevenLabs.*Key saved/ }),
     ).toBeInTheDocument();
-    expect(within(group).getByTestId('engine-key-Groq')).toHaveTextContent('Needs key');
+    expect(within(group).getByRole('radio', { name: /^Deepgram.*Needs key/ })).toBeInTheDocument();
     expect(within(group).getByTestId('engine-key-ElevenLabs')).toHaveTextContent('Key saved');
+    expect(within(group).getByTestId('engine-key-Deepgram')).toHaveTextContent('Needs key');
     expect(within(group).queryByTestId('engine-key-Local')).toBeNull();
   });
 
@@ -88,22 +86,11 @@ describe('TranscriptionSection: the engine choice', () => {
       ),
     ).toBeVisible();
     expect(within(group).getByTestId('engine-key-Deepgram')).toHaveTextContent('Key saved');
-    // The key of Groq is another key: saving Deepgram's says nothing about it.
-    expect(within(group).getByTestId('engine-key-Groq')).toHaveTextContent('Needs key');
-    // The engines that upload pieces keep their own words.
-    expect(
-      within(group).getByText('In the cloud, with your own Groq API key. Works on any computer.'),
-    ).toBeVisible();
-    expect(
-      within(group).queryByText(
-        'In the cloud, with your own Groq API key. The text appears as you speak.',
-      ),
-    ).toBeNull();
   });
 
   it('choosing Deepgram saves it and drops a model that is not its own', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'], cloudModel: 'whisper-large-v3' }));
+    const api = installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    mount(sectionProps({ keys: ['ElevenLabs'], cloudModel: 'scribe_v3' }));
     await userEvent.click(within(await choice()).getByRole('radio', { name: /^Deepgram/ }));
     await waitFor(() => {
       expect(updates(api)).toEqual([
@@ -117,32 +104,43 @@ describe('TranscriptionSection: the engine choice', () => {
     const api = installTranscriptionApi({
       'transcription.getStatus': () => status,
       'settings.update': () => {
-        status = groqNoKey;
+        status = elevenLabsNoKey;
         return {};
       },
     });
     mount();
-    await userEvent.click(within(await choice()).getByRole('radio', { name: /^Groq/ }));
+    await userEvent.click(within(await choice()).getByRole('radio', { name: /^ElevenLabs/ }));
     expect(await screen.findByTestId('cloud-engine-setup')).toBeVisible();
-    expect(updates(api)).toEqual([{ patch: { transcriptionEngine: 'Groq' } }]);
-    expect(within(await choice()).getByRole('radio', { name: /^Groq/ })).toBeChecked();
+    expect(updates(api)).toEqual([{ patch: { transcriptionEngine: 'ElevenLabs' } }]);
+    expect(within(await choice()).getByRole('radio', { name: /^ElevenLabs/ })).toBeChecked();
   });
 
-  it('going back to this PC clears the setting and keeps the saved cloud model', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'], cloudModel: 'whisper-large-v3' }));
-    await userEvent.click(within(await choice()).getByRole('radio', { name: /^On this PC/ }));
+  it('choosing a cloud engine keeps a saved model it lists and drops one it does not', async () => {
+    const api = installTranscriptionApi();
+    mount(sectionProps({ cloudModel: 'scribe_v3' }));
+    await userEvent.click(within(await choice()).getByRole('radio', { name: /^ElevenLabs/ }));
     await waitFor(() => {
-      expect(updates(api)).toEqual([{ patch: { transcriptionEngine: null } }]);
+      expect(updates(api)).toEqual([{ patch: { transcriptionEngine: 'ElevenLabs' } }]);
+    });
+    cleanup();
+
+    const again = installTranscriptionApi();
+    // Saved while another provider was the engine, or typed into the settings file.
+    mount(sectionProps({ cloudModel: 'nova-3' }));
+    await userEvent.click(within(await choice()).getByRole('radio', { name: /^ElevenLabs/ }));
+    await waitFor(() => {
+      expect(updates(again)).toEqual([
+        { patch: { transcriptionEngine: 'ElevenLabs', cloudTranscriptionModelId: null } },
+      ]);
     });
   });
 
-  it('choosing a provider keeps a saved model that provider lists', async () => {
-    const again = installTranscriptionApi();
-    mount(sectionProps({ cloudModel: 'whisper-large-v3' }));
-    await userEvent.click(within(await choice()).getByRole('radio', { name: /^Groq/ }));
+  it('going back to this PC clears the setting and keeps the saved cloud model', async () => {
+    const api = installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    mount(sectionProps({ keys: ['ElevenLabs'], cloudModel: 'scribe_v3' }));
+    await userEvent.click(within(await choice()).getByRole('radio', { name: /^On this PC/ }));
     await waitFor(() => {
-      expect(updates(again)).toEqual([{ patch: { transcriptionEngine: 'Groq' } }]);
+      expect(updates(api)).toEqual([{ patch: { transcriptionEngine: null } }]);
     });
   });
 
@@ -150,59 +148,63 @@ describe('TranscriptionSection: the engine choice', () => {
     const api = installTranscriptionApi();
     mount();
     expect(within(await choice()).getByRole('radio', { name: /^On this PC/ })).toBeChecked();
-    api.emit('transcription.statusChanged', groqNoKey);
+    api.emit('transcription.statusChanged', elevenLabsNoKey);
     expect(await screen.findByTestId('cloud-engine-setup')).toBeVisible();
-    expect(within(await choice()).getByRole('radio', { name: /^Groq/ })).toBeChecked();
+    expect(within(await choice()).getByRole('radio', { name: /^ElevenLabs/ })).toBeChecked();
   });
 });
 
 describe('TranscriptionSection: a cloud engine without its key', () => {
   it('names the provider the audio goes to, where the choice is made', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     mount();
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
     const notice = within(setup).getByText(
-      'While Groq is selected, the audio of each meeting is sent to Groq to be turned into text.',
+      'While ElevenLabs is selected, the audio of each meeting is sent to ElevenLabs to be turned into text.',
     );
     // A notice with a glyph and words, not a color.
     expect(notice.closest('[role="status"]')).not.toBeNull();
   });
 
-  it('shows the key field and Verify of the API engines, and saves the key for that provider', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+  it('shows the key field and Verify, and saves the key for that provider', async () => {
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     const props = mount();
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
     const key = within(setup).getByLabelText('API key', { selector: 'input' });
     expect(key).toHaveAttribute('type', 'password');
     expect(key).toHaveAccessibleDescription('No key saved yet. It is stored encrypted on this PC.');
     expect(within(setup).getByRole('button', { name: 'Verify' })).toBeEnabled();
-    await userEvent.type(key, 'gsk-test-123');
+    await userEvent.type(key, 'xi-test-123');
     await userEvent.click(within(setup).getByRole('button', { name: 'Save key' }));
-    expect(props.model.calls).toEqual([{ name: 'setApiKey', kind: 'Groq', key: 'gsk-test-123' }]);
+    expect(props.model.calls).toEqual([
+      { name: 'setApiKey', kind: 'ElevenLabs', key: 'xi-test-123' },
+    ]);
     expect(await within(setup).findByText('Key saved.')).toBeVisible();
     expect(key).toHaveValue('');
   });
 
   it('opens the guide with numbered steps and the link to the provider key page', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     mount();
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
-    const toggle = within(setup).getByRole('button', { name: 'How to get your Groq API key' });
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
+    const toggle = within(setup).getByRole('button', {
+      name: 'How to get your ElevenLabs API key',
+    });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const steps = within(within(setup).getByRole('list')).getAllByRole('listitem');
     expect(steps.map((step) => step.textContent)).toEqual([
-      'Open the Groq API keys page (opens in your browser)',
+      'Open the ElevenLabs API keys page (opens in your browser)',
       'Sign in, or create an account if you do not have one.',
       'Create a new key and copy it.',
       'Paste it in the API key box and select Save key.',
     ]);
-    const link = within(setup).getByRole('link', { name: /Open the Groq API keys page/ });
-    expect(link).toHaveAttribute('href', 'https://console.groq.com/keys');
+    const link = within(setup).getByRole('link', { name: /Open the ElevenLabs API keys page/ });
+    expect(link).toHaveAttribute('href', 'https://elevenlabs.io/app/settings/api-keys');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noreferrer');
     expect(
       within(setup).getByText(
-        'Groq bills your own account for the audio it transcribes. Check the current prices on its site before you start.',
+        'ElevenLabs bills your own account for the audio it transcribes. Check the current prices on its site before you start.',
       ),
     ).toBeVisible();
     await userEvent.click(toggle);
@@ -212,7 +214,7 @@ describe('TranscriptionSection: a cloud engine without its key', () => {
 
   it('keeps live captions off with the reason, and never offers the local download as the fix', async () => {
     installTranscriptionApi({
-      'transcription.getStatus': () => ({ ...groqNoKey, liveEnabled: true }),
+      'transcription.getStatus': () => ({ ...elevenLabsNoKey, liveEnabled: true }),
     });
     mount();
     const live = await screen.findByRole('switch', { name: 'Live transcription during recording' });
@@ -222,68 +224,81 @@ describe('TranscriptionSection: a cloud engine without its key', () => {
     expect(live).not.toBeChecked();
     expect(
       screen.getByRole('group', { name: 'Live transcription during recording' }),
-    ).toHaveAccessibleDescription('Add your Groq API key to use this.');
+    ).toHaveAccessibleDescription('Add your ElevenLabs API key to use this.');
     expect(screen.queryByText('Download the transcription engine to use this.')).toBeNull();
+    // The only notice in the setup is where the audio goes.
+    const setup = screen.getByRole('group', { name: 'ElevenLabs setup' });
+    expect(within(setup).queryByText(/cannot transcribe/)).toBeNull();
   });
 });
 
 describe('TranscriptionSection: a cloud engine with its key', () => {
-  it('says the key is saved, folds the guide, and says the key also serves summaries', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'] }));
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
+  it('says the key is saved, folds the guide, and that the key only transcribes', async () => {
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
     expect(
       within(setup).getByLabelText('API key', { selector: 'input' }),
     ).toHaveAccessibleDescription('Key saved. It is encrypted on this PC and never shown again.');
     expect(within(setup).getByRole('button', { name: 'Remove key' })).toBeEnabled();
     expect(
-      within(setup).getByText('The same key also works for summaries and chat with Groq.'),
+      within(setup).getByText(
+        'This key is used only to transcribe. Summaries and chat use the engine you choose for them.',
+      ),
     ).toBeVisible();
+    expect(within(setup).queryByText(/also works for summaries and chat/)).toBeNull();
     expect(
-      within(setup).getByRole('button', { name: 'How to get your Groq API key' }),
+      within(setup).getByRole('button', { name: 'How to get your ElevenLabs API key' }),
     ).toHaveAttribute('aria-expanded', 'false');
     expect(within(setup).queryByRole('list')).toBeNull();
   });
 
-  it('a Verify that passes says the key works, without pointing at a model list', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    const props = mount(sectionProps({ keys: ['Groq'] }));
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
+  it('Verify and Remove go to the provider, and a Verify that passes says the key works', async () => {
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    const props = mount(sectionProps({ keys: ['ElevenLabs'] }));
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
     await userEvent.click(within(setup).getByRole('button', { name: 'Verify' }));
-    expect(await within(setup).findByText('Verified. Groq accepted the key.')).toBeVisible();
-    expect(props.model.calls).toEqual([{ name: 'verifyApiKey', kind: 'Groq' }]);
+    expect(await within(setup).findByText('Verified. ElevenLabs accepted the key.')).toBeVisible();
+    await userEvent.click(within(setup).getByRole('button', { name: 'Remove key' }));
+    expect(props.model.calls).toEqual([
+      { name: 'verifyApiKey', kind: 'ElevenLabs' },
+      { name: 'clearApiKey', kind: 'ElevenLabs' },
+    ]);
   });
 
   it('offers the models of the provider table, the default first, and saves another one', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'] }));
-    const picker = await screen.findByRole('combobox', { name: 'Transcription model' });
-    expect(picker).toHaveTextContent('Whisper Large v3 Turbo');
+    const api = installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
+    const picker = within(setup).getByRole('combobox', { name: 'Transcription model' });
+    expect(picker).toHaveTextContent('Scribe v2');
     await userEvent.click(picker);
-    const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
-    expect(options).toEqual(['Whisper Large v3 Turbo', 'Whisper Large v3']);
-    await userEvent.click(screen.getByRole('option', { name: 'Whisper Large v3' }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
+      'Scribe v2',
+      'Scribe v3',
+    ]);
+    await userEvent.click(screen.getByRole('option', { name: 'Scribe v3' }));
     await waitFor(() => {
-      expect(updates(api)).toEqual([{ patch: { cloudTranscriptionModelId: 'whisper-large-v3' } }]);
+      expect(updates(api)).toEqual([{ patch: { cloudTranscriptionModelId: 'scribe_v3' } }]);
     });
   });
 
   it('a saved model this engine does not list is not offered: the default is shown', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
     // Saved while another engine was selected, or typed into the settings file.
-    mount(sectionProps({ keys: ['Groq'], cloudModel: 'nova-3' }));
+    mount(sectionProps({ keys: ['ElevenLabs'], cloudModel: 'whisper-large-v3' }));
     const picker = await screen.findByRole('combobox', { name: 'Transcription model' });
-    expect(picker).toHaveTextContent('Whisper Large v3 Turbo');
+    expect(picker).toHaveTextContent('Scribe v2');
     await userEvent.click(picker);
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
-      'Whisper Large v3 Turbo',
-      'Whisper Large v3',
+      'Scribe v2',
+      'Scribe v3',
     ]);
   });
 
-  it('says live captions arrive a few seconds late, and leaves the switch usable', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'] }));
+  it('says live captions appear as you speak, and leaves the switch usable', async () => {
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
     const live = await screen.findByRole('switch', { name: 'Live transcription during recording' });
     await waitFor(() => {
       expect(live).toBeChecked();
@@ -292,15 +307,15 @@ describe('TranscriptionSection: a cloud engine with its key', () => {
     expect(
       screen.getByRole('group', { name: 'Live transcription during recording' }),
     ).toHaveAccessibleDescription(
-      'Shows captions on screen while you record. With Groq the text appears a few seconds after it is said.',
+      'Shows captions on screen while you record. With ElevenLabs the text appears as you speak.',
     );
   });
 
   it('shows speaker labels disabled with the reason, keeping the saved switch', async () => {
     const api = installTranscriptionApi({
-      'transcription.getStatus': () => ({ ...groqReady, speakerLabelsEnabled: true }),
+      'transcription.getStatus': () => ({ ...elevenLabsReady, speakerLabelsEnabled: true }),
     });
-    mount(sectionProps({ keys: ['Groq'] }));
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
     const labels = await screen.findByRole('switch', { name: 'Speaker labels' });
     await waitFor(() => {
       expect(labels).toHaveAttribute('aria-disabled', 'true');
@@ -308,7 +323,7 @@ describe('TranscriptionSection: a cloud engine with its key', () => {
     // The saved choice is shown, not cleared.
     expect(labels).toBeChecked();
     const reason =
-      'Not available with Groq in this version. Your choice is kept for when you transcribe on this PC.';
+      'Not available with ElevenLabs in this version. Your choice is kept for when you transcribe on this PC.';
     expect(labels).toHaveAccessibleDescription(reason);
     expect(screen.getByRole('group', { name: 'Speaker labels' })).toHaveAccessibleDescription(
       reason,
@@ -357,42 +372,16 @@ describe('TranscriptionSection: Deepgram, a provider that only transcribes', () 
     ).toHaveAttribute('href', 'https://console.deepgram.com/');
   });
 
-  it('says the key only transcribes, never that it serves summaries and chat', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramReady });
-    mount(sectionProps({ keys: ['Deepgram'] }));
-    const setup = await screen.findByRole('group', { name: 'Deepgram setup' });
-    expect(
-      within(setup).getByText(
-        'This key is used only to transcribe. Summaries and chat use the engine you choose for them.',
-      ),
-    ).toBeVisible();
-    expect(within(setup).queryByText(/also works for summaries and chat/)).toBeNull();
-    expect(within(setup).getByRole('button', { name: 'Remove key' })).toBeEnabled();
-  });
-
-  it('Verify and Remove go to Deepgram, and a Verify that passes says the key works', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramReady });
-    const props = mount(sectionProps({ keys: ['Deepgram'] }));
-    const setup = await screen.findByRole('group', { name: 'Deepgram setup' });
-    await userEvent.click(within(setup).getByRole('button', { name: 'Verify' }));
-    expect(await within(setup).findByText('Verified. Deepgram accepted the key.')).toBeVisible();
-    await userEvent.click(within(setup).getByRole('button', { name: 'Remove key' }));
-    expect(props.model.calls).toEqual([
-      { name: 'verifyApiKey', kind: 'Deepgram' },
-      { name: 'clearApiKey', kind: 'Deepgram' },
-    ]);
-  });
-
   it('names Nova-3 as its one model, with nothing to choose', async () => {
     installTranscriptionApi({ 'transcription.getStatus': () => deepgramReady });
-    // A model saved while Groq was the engine is not shown, and is not what Deepgram is asked for.
-    mount(sectionProps({ keys: ['Deepgram'], cloudModel: 'whisper-large-v3-turbo' }));
+    // A model saved while another engine was selected is not shown, nor what Deepgram is asked for.
+    mount(sectionProps({ keys: ['Deepgram'], cloudModel: 'scribe_v3' }));
     const setup = await screen.findByRole('group', { name: 'Deepgram setup' });
     const row = within(setup).getByRole('group', { name: 'Transcription model' });
     expect(row).toHaveTextContent('Nova-3');
     expect(row).toHaveAccessibleDescription('The speech model Deepgram uses to transcribe.');
     expect(within(setup).queryByRole('combobox')).toBeNull();
-    expect(within(setup).queryByText(/whisper/i)).toBeNull();
+    expect(within(setup).queryByText(/Scribe v/)).toBeNull();
   });
 
   it('says live captions appear as you speak', async () => {
@@ -408,153 +397,22 @@ describe('TranscriptionSection: Deepgram, a provider that only transcribes', () 
       'Shows captions on screen while you record. With Deepgram the text appears as you speak.',
     );
   });
-
-  it('keeps speaker labels off with the reason, as with every cloud engine', async () => {
-    installTranscriptionApi({
-      'transcription.getStatus': () => ({ ...deepgramReady, speakerLabelsEnabled: true }),
-    });
-    mount(sectionProps({ keys: ['Deepgram'] }));
-    const labels = await screen.findByRole('switch', { name: 'Speaker labels' });
-    await waitFor(() => {
-      expect(labels).toHaveAttribute('aria-disabled', 'true');
-    });
-    expect(labels).toHaveAccessibleDescription(
-      'Not available with Deepgram in this version. Your choice is kept for when you transcribe on this PC.',
-    );
-  });
-
-  it('without its key the live switch asks for the key, and with it nothing is in the way', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramNoKey });
-    mount();
-    const live = await screen.findByRole('switch', { name: 'Live transcription during recording' });
-    await waitFor(() => {
-      expect(live).toHaveAttribute('aria-disabled', 'true');
-    });
-    expect(
-      screen.getByRole('group', { name: 'Live transcription during recording' }),
-    ).toHaveAccessibleDescription('Add your Deepgram API key to use this.');
-    // The only notice in the setup is where the audio goes.
-    const setup = screen.getByRole('group', { name: 'Deepgram setup' });
-    expect(within(setup).queryByText(/cannot transcribe/)).toBeNull();
-  });
-});
-
-describe('TranscriptionSection: ElevenLabs, another provider that only transcribes', () => {
-  const elevenLabsNoKey = {
-    ...baseStatus,
-    engine: 'ElevenLabs',
-    ready: false,
-    cloudNotReadyReason: 'key-missing',
-  };
-  const elevenLabsReady = { ...baseStatus, engine: 'ElevenLabs', ready: true };
-
-  it('choosing ElevenLabs saves it and drops a model that is not its own', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => groqReady });
-    mount(sectionProps({ keys: ['Groq'], cloudModel: 'whisper-large-v3' }));
-    await userEvent.click(within(await choice()).getByRole('radio', { name: /^ElevenLabs/ }));
-    await waitFor(() => {
-      expect(updates(api)).toEqual([
-        { patch: { transcriptionEngine: 'ElevenLabs', cloudTranscriptionModelId: null } },
-      ]);
-    });
-  });
-
-  it('names where the audio goes, saves the key for ElevenLabs and links its key page', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
-    const props = mount();
-    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
-    expect(
-      within(setup).getByText(
-        'While ElevenLabs is selected, the audio of each meeting is sent to ElevenLabs to be turned into text.',
-      ),
-    ).toBeVisible();
-    expect(
-      within(setup).getByRole('button', { name: 'How to get your ElevenLabs API key' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    expect(
-      within(setup).getByRole('link', { name: /Open the ElevenLabs API keys page/ }),
-    ).toHaveAttribute('href', 'https://elevenlabs.io/app/settings/api-keys');
-    await userEvent.type(within(setup).getByLabelText('API key', { selector: 'input' }), 'xi-1');
-    await userEvent.click(within(setup).getByRole('button', { name: 'Save key' }));
-    expect(props.model.calls).toEqual([{ name: 'setApiKey', kind: 'ElevenLabs', key: 'xi-1' }]);
-    expect(
-      within(setup).getByText(
-        'This key is used only to transcribe. Summaries and chat use the engine you choose for them.',
-      ),
-    ).toBeVisible();
-  });
-
-  it('Verify goes to ElevenLabs, and a Verify that passes says the key works', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
-    const props = mount(sectionProps({ keys: ['ElevenLabs'] }));
-    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
-    await userEvent.click(within(setup).getByRole('button', { name: 'Verify' }));
-    expect(await within(setup).findByText('Verified. ElevenLabs accepted the key.')).toBeVisible();
-    expect(props.model.calls).toEqual([{ name: 'verifyApiKey', kind: 'ElevenLabs' }]);
-  });
-
-  it('offers Scribe v2 first as the default and saves Scribe v3', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
-    // A model saved while Deepgram was the engine is not shown.
-    mount(sectionProps({ keys: ['ElevenLabs'], cloudModel: 'nova-3' }));
-    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
-    const picker = within(setup).getByRole('combobox', { name: 'Transcription model' });
-    expect(picker).toHaveTextContent('Scribe v2');
-    await userEvent.click(picker);
-    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
-      'Scribe v2',
-      'Scribe v3',
-    ]);
-    await userEvent.click(screen.getByRole('option', { name: 'Scribe v3' }));
-    await waitFor(() => {
-      expect(updates(api)).toEqual([{ patch: { cloudTranscriptionModelId: 'scribe_v3' } }]);
-    });
-  });
-
-  it('says live captions appear as you speak', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
-    mount(sectionProps({ keys: ['ElevenLabs'] }));
-    const live = await screen.findByRole('switch', { name: 'Live transcription during recording' });
-    await waitFor(() => {
-      expect(live).toBeChecked();
-    });
-    expect(
-      screen.getByRole('group', { name: 'Live transcription during recording' }),
-    ).toHaveAccessibleDescription(
-      'Shows captions on screen while you record. With ElevenLabs the text appears as you speak.',
-    );
-  });
-
-  it('words ElevenLabs in Spanish', async () => {
-    // Without a key, so the key guide is open.
-    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
-    mount(sectionProps(), 'es');
-    const setup = await screen.findByRole('group', { name: 'Configuración de ElevenLabs' });
-    expect(
-      screen.getByText(
-        'En la nube, con tu propia clave de API de ElevenLabs. El texto aparece mientras hablas.',
-      ),
-    ).toBeVisible();
-    expect(
-      within(setup).getByRole('link', { name: /Abre la página de claves de API de ElevenLabs/ }),
-    ).toHaveAttribute('href', 'https://elevenlabs.io/app/settings/api-keys');
-  });
 });
 
 describe('TranscriptionSection: the local engine while a cloud engine is selected', () => {
   const ENGINE = 'Nemotron 3.5 ASR Streaming 0.6B';
   const noLocal = {
-    ...groqReady,
+    ...elevenLabsReady,
     modelInstalled: false,
     runtimes: { cpu: false, cuda: false },
   };
 
   it('stays in the section as a secondary row that says it is not in use', async () => {
     installTranscriptionApi({ 'transcription.getStatus': () => noLocal });
-    mount(sectionProps({ keys: ['Groq'] }));
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
     const row = await screen.findByRole('group', { name: 'Engine on this PC' });
     expect(row).toHaveAccessibleDescription(
-      'Not in use while Groq is selected. Download it if you want to transcribe on this PC later.',
+      'Not in use while ElevenLabs is selected. Download it if you want to transcribe on this PC later.',
     );
     // The cloud engine is ready, yet the local one is still reported as it is on disk.
     expect(within(row).getByText('Not installed')).toBeVisible();
@@ -568,7 +426,7 @@ describe('TranscriptionSection: the local engine while a cloud engine is selecte
       'transcription.getStatus': () => noLocal,
       'transcription.ensureEngine': () => ({ status: 'ready' }),
     });
-    mount(sectionProps({ keys: ['Groq'] }));
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
     await userEvent.click(await screen.findByRole('button', { name: `Download ${ENGINE}` }));
     await waitFor(() => {
       expect(api.calls.find((call) => call.name === 'transcription.ensureEngine')?.input).toEqual({
@@ -592,7 +450,7 @@ describe('TranscriptionSection: the local engine while a cloud engine is selecte
   });
 
   it('shows an installed local engine as installed and deletable', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     mount();
     const row = await screen.findByRole('group', { name: 'Engine on this PC' });
     expect(within(row).getByText('Installed')).toBeVisible();
@@ -603,10 +461,10 @@ describe('TranscriptionSection: the local engine while a cloud engine is selecte
 
 describe('TranscriptionSection: links from the Record page', () => {
   it('a link to the key puts the focus in the key field', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     openTranscriptionInSettings('key');
     mount();
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
     await waitFor(() => {
       expect(within(setup).getByLabelText('API key', { selector: 'input' })).toHaveFocus();
     });
@@ -624,9 +482,9 @@ describe('TranscriptionSection: links from the Record page', () => {
   });
 
   it('a link that arrives while the section is on screen is followed too', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     mount();
-    const setup = await screen.findByRole('group', { name: 'Groq setup' });
+    const setup = await screen.findByRole('group', { name: 'ElevenLabs setup' });
     expect(within(setup).getByLabelText('API key', { selector: 'input' })).not.toHaveFocus();
     openTranscriptionInSettings('key');
     await waitFor(() => {
@@ -636,32 +494,22 @@ describe('TranscriptionSection: links from the Record page', () => {
 });
 
 describe('TranscriptionSection: Spanish', () => {
-  it('names the choice, the notice and the guide in Spanish', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => groqNoKey });
+  it('names the choice, the notice, the key hint and the guide in Spanish', async () => {
+    // Without a key, so the key guide is open.
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsNoKey });
     mount(sectionProps(), 'es');
-    const setup = await screen.findByRole('group', { name: 'Configuración de Groq' });
+    const setup = await screen.findByRole('group', { name: 'Configuración de ElevenLabs' });
     expect(
       screen.getByRole('radiogroup', { name: 'Dónde se transcriben las reuniones' }),
     ).toBeVisible();
     expect(
-      within(setup).getByText(
-        'Mientras Groq esté seleccionado, el audio de cada reunión se envía a Groq para convertirlo en texto.',
+      screen.getByText(
+        'En la nube, con tu propia clave de API de ElevenLabs. El texto aparece mientras hablas.',
       ),
     ).toBeVisible();
     expect(
-      within(setup).getByRole('link', { name: /Abre la página de claves de API de Groq/ }),
-    ).toHaveAttribute('href', 'https://console.groq.com/keys');
-  });
-
-  it('words Deepgram in Spanish: the choice, the key hint and the live captions', async () => {
-    installTranscriptionApi({
-      'transcription.getStatus': () => ({ ...baseStatus, engine: 'Deepgram', ready: true }),
-    });
-    mount(sectionProps({ keys: ['Deepgram'] }), 'es');
-    const setup = await screen.findByRole('group', { name: 'Configuración de Deepgram' });
-    expect(
-      screen.getByText(
-        'En la nube, con tu propia clave de API de Deepgram. El texto aparece mientras hablas.',
+      within(setup).getByText(
+        'Mientras ElevenLabs esté seleccionado, el audio de cada reunión se envía a ElevenLabs para convertirlo en texto.',
       ),
     ).toBeVisible();
     expect(
@@ -670,9 +518,18 @@ describe('TranscriptionSection: Spanish', () => {
       ),
     ).toBeVisible();
     expect(
+      within(setup).getByRole('link', { name: /Abre la página de claves de API de ElevenLabs/ }),
+    ).toHaveAttribute('href', 'https://elevenlabs.io/app/settings/api-keys');
+  });
+
+  it('words the live captions of a streaming engine in Spanish', async () => {
+    installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
+    mount(sectionProps({ keys: ['ElevenLabs'] }), 'es');
+    await screen.findByRole('group', { name: 'Configuración de ElevenLabs' });
+    expect(
       screen.getByRole('group', { name: 'Transcripción en vivo durante la grabación' }),
     ).toHaveAccessibleDescription(
-      'Muestra subtítulos en pantalla mientras grabas. Con Deepgram, el texto aparece mientras hablas.',
+      'Muestra subtítulos en pantalla mientras grabas. Con ElevenLabs, el texto aparece mientras hablas.',
     );
   });
 });

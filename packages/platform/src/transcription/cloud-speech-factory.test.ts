@@ -18,7 +18,6 @@ import { DeepgramLiveSpeechProvider } from './deepgram-live-speech-provider';
 import { DeepgramSpeechToTextClient } from './deepgram-speech-to-text-client';
 import { ElevenLabsLiveSpeechProvider } from './elevenlabs-live-speech-provider';
 import { ElevenLabsSpeechToTextClient } from './elevenlabs-speech-to-text-client';
-import { OpenAiSpeechToTextClient } from './openai-speech-to-text-client';
 
 const KEY = 'dg-factory-secret-0123456789';
 const RATE = 16_000;
@@ -49,14 +48,6 @@ const settle = async (): Promise<void> => {
 };
 
 describe('createCloudSpeechToTextClient: the adapter of each protocol', () => {
-  it('builds the OpenAI-compatible client for Groq', () => {
-    const made = createCloudSpeechToTextClient(
-      { keys: new FakeApiKeyStore() },
-      { kind: 'Groq', settings: readSettings({}) },
-    );
-    expect(made).toBeInstanceOf(OpenAiSpeechToTextClient);
-  });
-
   it('builds the Deepgram prerecorded client, with its endpoint, model and stored key', async () => {
     const keys: ApiKeyStore = new FakeApiKeyStore({ Deepgram: KEY });
     const fake = new FakeFetch({ chunks: [JSON.stringify(DEEPGRAM_ANSWER)] });
@@ -85,16 +76,6 @@ describe('createCloudSpeechToTextClient: the adapter of each protocol', () => {
       expect(new URL(fake.calls[0]?.url ?? '').searchParams.get('model')).toBe('nova-3');
     },
   );
-
-  it('a model saved for Deepgram never reaches Groq either', async () => {
-    const fake = new FakeFetch({ chunks: [JSON.stringify({ text: 'hola', duration: 1 })] });
-    const made = createCloudSpeechToTextClient(
-      { keys: new FakeApiKeyStore({ Groq: 'gsk-factory' }), fetch: fake.fetch },
-      { kind: 'Groq', settings: readSettings({}), model: 'nova-3' },
-    );
-    await made.transcribe(chunk(), none());
-    expect(fake.calls[0]?.form?.get('model')).toBe('whisper-large-v3-turbo');
-  });
 
   it('builds the ElevenLabs Scribe client, with its endpoint, the default model and stored key', async () => {
     const fake = new FakeFetch({ chunks: [JSON.stringify(ELEVENLABS_ANSWER)] });
@@ -169,15 +150,6 @@ describe('createStreamingSpeechProvider', () => {
     );
     return { provider, sockets, fake, closed, heard };
   };
-
-  it('has none for Groq, whose text arrives in pieces', () => {
-    expect(
-      createStreamingSpeechProvider(
-        { keys: new FakeApiKeyStore(), timer: new ManualSpeechTimer() },
-        { kind: 'Groq', settings: readSettings({}) },
-      ),
-    ).toBeNull();
-  });
 
   it('builds the Deepgram live provider on its endpoint, with the default model and stored key', async () => {
     const { provider, sockets, heard } = streaming();

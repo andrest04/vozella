@@ -13,13 +13,8 @@ import {
 
 describe('the transcription engine kinds', () => {
   it('lists the local engine, then the cloud kinds', () => {
-    expect(cloudTranscriptionKindSchema.options).toEqual(['Groq', 'Deepgram', 'ElevenLabs']);
-    expect(transcriptionEngineKindSchema.options).toEqual([
-      'Local',
-      'Groq',
-      'Deepgram',
-      'ElevenLabs',
-    ]);
+    expect(cloudTranscriptionKindSchema.options).toEqual(['Deepgram', 'ElevenLabs']);
+    expect(transcriptionEngineKindSchema.options).toEqual(['Local', 'Deepgram', 'ElevenLabs']);
   });
 
   it('keeps the transcription-only providers out of the API engine kinds', () => {

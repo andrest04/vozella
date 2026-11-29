@@ -17,7 +17,7 @@ import {
   secondsToMs,
   type Json,
 } from './deepgram-listen';
-import { SPEECH_TO_TEXT_TIMEOUT_MS } from './openai-speech-to-text-client';
+import { SPEECH_TO_TEXT_TIMEOUT_MS } from './elevenlabs-scribe';
 
 export interface DeepgramSpeechToTextOptions {
   /** The provider name in errors. */
