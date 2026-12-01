@@ -19,7 +19,7 @@ Vozella writes every meeting down. It records the user's microphone plus system 
 ## Positioning
 
 - **Nothing joins the call.** No bot, no invite, no extra guest; capture happens on the user's PC.
-- **Transcription is local by default.** The speech model runs on the PC. The saved transcript is generated from the recording after the user stops; the live text is only a preview. The user can instead pick a cloud transcription engine (Groq, OpenAI, Deepgram, or ElevenLabs) with their own API key; while one is selected, the meeting audio goes to that provider, and the product says so.
+- **Transcription is local by default.** The speech model (NeMo Nemotron) runs on the PC. The saved transcript is generated from the recording after the user stops; the live text is only a preview. The only cloud alternative is ElevenLabs, with the user's own API key, for both the saved transcript and the live text; while it is selected, the meeting audio goes to ElevenLabs, and the product says so.
 - **The user chooses who reads the transcript.** Summaries and chat run on a local GGUF model (no account) or on an engine the user picks: their own signed-in Claude Code or Codex CLI, or their own API key (OpenAI, Anthropic, Gemini, or any OpenAI-compatible server). Cloud engines send the text to that provider, and the product says so.
 - **Meetings are files.** Each meeting is a Markdown file with its recording next to it in `Documents\Vozella`, usable in any editor and kept if the user stops using Vozella.
 
