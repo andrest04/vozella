@@ -68,6 +68,22 @@ export interface AppSettings {
   readonly cursorTypingShortcut: string | null;
   /** `others` or `all`; null or unknown is `others`. */
   readonly cursorTypingSource: string | null;
+  /**
+   * Dictation (speak into any app's focused field) is offered. On by default. It replaces type at
+   * cursor: a file that turned that off or chose its shortcut carries both over (see `readSettings`).
+   */
+  readonly dictationEnabled: boolean;
+  /** The Electron accelerator that toggles dictation; null or blank is the default. */
+  readonly dictationShortcut: string | null;
+  /** `mic`, `system` or `app`; null or unknown is `mic`. Read it through `resolveDictationSource`. */
+  readonly dictationSource: string | null;
+  /** The app whose audio the `app` source captures, like `recordAppExePath`; null is none chosen. */
+  readonly dictationAppExePath: string | null;
+  readonly dictationAppName: string | null;
+  /** The microphone the `mic` source captures; null or blank is the system default device. */
+  readonly dictationMicrophoneDeviceId: string | null;
+  /** Start and stop sounds while dictating. On by default. */
+  readonly dictationSoundsEnabled: boolean;
 }
 
 type Kind = 'string' | 'bool-true' | 'bool-false' | 'number';
@@ -112,6 +128,13 @@ const FIELDS: readonly (readonly [keyof AppSettings, Kind])[] = [
   ['cursorTypingEnabled', 'bool-true'],
   ['cursorTypingShortcut', 'string'],
   ['cursorTypingSource', 'string'],
+  ['dictationEnabled', 'bool-true'],
+  ['dictationShortcut', 'string'],
+  ['dictationSource', 'string'],
+  ['dictationAppExePath', 'string'],
+  ['dictationAppName', 'string'],
+  ['dictationMicrophoneDeviceId', 'string'],
+  ['dictationSoundsEnabled', 'bool-true'],
 ];
 
 /**
@@ -127,13 +150,51 @@ const OMITTED_WHEN_NULL: ReadonlySet<string> = new Set([
   'customNoteTemplate',
   'cursorTypingShortcut',
   'cursorTypingSource',
+  'dictationShortcut',
+  'dictationSource',
+  'dictationAppExePath',
+  'dictationAppName',
+  'dictationMicrophoneDeviceId',
 ]);
 
 /** Later boolean additions, written only while they are on, for the same reason. */
 const OMITTED_WHEN_FALSE: ReadonlySet<string> = new Set(['openAtLogin']);
 
 /** Later boolean additions that default to on, written only while they are off. */
-const OMITTED_WHEN_TRUE: ReadonlySet<string> = new Set(['cursorTypingEnabled']);
+const OMITTED_WHEN_TRUE: ReadonlySet<string> = new Set([
+  'cursorTypingEnabled',
+  'dictationEnabled',
+  'dictationSoundsEnabled',
+]);
+
+/**
+ * Dictation replaced type at cursor. A dictation field missing from the file takes the type at cursor
+ * value the user chose (turned off, or a shortcut of their own). The old key is read from the raw
+ * document, so the carry-over keeps working once type at cursor leaves `FIELDS`.
+ */
+const CARRIED_FROM_TYPE_AT_CURSOR: readonly {
+  readonly field: keyof AppSettings;
+  readonly from: string;
+  readonly chosen: (value: unknown) => boolean;
+}[] = [
+  { field: 'dictationEnabled', from: 'cursorTypingEnabled', chosen: (value) => value === false },
+  {
+    field: 'dictationShortcut',
+    from: 'cursorTypingShortcut',
+    chosen: (value) => typeof value === 'string' && value.trim() !== '',
+  },
+];
+
+const lowerKeys = (raw: RawSettings): Map<string, unknown> =>
+  new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
+
+/** The carried fields whose old value the user chose; a save always writes these. */
+const carriedFields = (lowered: ReadonlyMap<string, unknown>): Set<string> =>
+  new Set(
+    CARRIED_FROM_TYPE_AT_CURSOR.filter(({ from, chosen }) =>
+      chosen(lowered.get(from.toLowerCase())),
+    ).map(({ field }) => field),
+  );
 
 /** The raw document: every key in the file, known or not. */
 export type RawSettings = Readonly<Record<string, unknown>>;
@@ -156,9 +217,15 @@ function coerce(kind: Kind, value: unknown): unknown {
 
 /** Typed settings from a raw document. Missing or wrong-typed fields take their defaults. */
 export function readSettings(raw: RawSettings): AppSettings {
-  const lowered = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase(), v]));
+  const lowered = lowerKeys(raw);
   const out: Record<string, unknown> = {};
   for (const [key, kind] of FIELDS) out[key] = coerce(kind, lowered.get(key.toLowerCase()));
+  const carried = carriedFields(lowered);
+  for (const { field, from } of CARRIED_FROM_TYPE_AT_CURSOR) {
+    if (!lowered.has(field.toLowerCase()) && carried.has(field)) {
+      out[field] = lowered.get(from.toLowerCase());
+    }
+  }
   return out as unknown as AppSettings;
 }
 
@@ -218,14 +285,20 @@ export function serializeSettings(raw: RawSettings): string {
   const settings = readSettings(raw);
   const known = new Set(FIELDS.map(([key]) => key.toLowerCase()));
   const doc: Record<string, unknown> = { ...settings };
+  // A field carried from type at cursor is always written: omitted, the next read would carry the
+  // old value over again and undo a change back to the default.
+  const carried = carriedFields(lowerKeys(raw));
+  const omit = (key: string): void => {
+    if (!carried.has(key)) Reflect.deleteProperty(doc, key);
+  };
   for (const key of OMITTED_WHEN_NULL) {
-    if (doc[key] === null) Reflect.deleteProperty(doc, key);
+    if (doc[key] === null) omit(key);
   }
   for (const key of OMITTED_WHEN_FALSE) {
-    if (doc[key] === false) Reflect.deleteProperty(doc, key);
+    if (doc[key] === false) omit(key);
   }
   for (const key of OMITTED_WHEN_TRUE) {
-    if (doc[key] === true) Reflect.deleteProperty(doc, key);
+    if (doc[key] === true) omit(key);
   }
   for (const [key, value] of Object.entries(raw)) {
     if (!known.has(key.toLowerCase())) doc[key] = value;
@@ -349,3 +422,45 @@ export const resolveCursorTypingSource = (
   s: Pick<AppSettings, 'cursorTypingSource'>,
 ): (typeof CURSOR_TYPING_SOURCES)[number] =>
   CURSOR_TYPING_SOURCES.find((source) => source === s.cursorTypingSource) ?? 'others';
+
+/**
+ * Ctrl+Shift+Space: one hand, no Vozella shortcut uses it, and no Ctrl+Alt, because Windows reads
+ * Ctrl+Alt as AltGr on Spanish and most European layouts, where it types characters such as @ and [.
+ * It does shadow Word's non-breaking space while registered; the user can pick another one.
+ */
+export const DEFAULT_DICTATION_SHORTCUT = 'CommandOrControl+Shift+Space';
+
+/** The accelerator that toggles dictation, trimmed; blank is the default. */
+export const resolveDictationShortcut = (s: Pick<AppSettings, 'dictationShortcut'>): string =>
+  blank(s.dictationShortcut)
+    ? DEFAULT_DICTATION_SHORTCUT
+    : (s.dictationShortcut ?? DEFAULT_DICTATION_SHORTCUT).trim();
+
+/** The microphone, all computer audio (system loopback), or one chosen app (process loopback). */
+export const DICTATION_SOURCES = ['mic', 'system', 'app'] as const;
+export type DictationSource = (typeof DICTATION_SOURCES)[number];
+
+/** What dictation captures; an unset or unknown value is the microphone. */
+export const resolveDictationSource = (s: Pick<AppSettings, 'dictationSource'>): DictationSource =>
+  DICTATION_SOURCES.find((source) => source === s.dictationSource) ?? 'mic';
+
+/** The chosen microphone's device id; null is the system default device. */
+export const resolveDictationMicrophoneDeviceId = (
+  s: Pick<AppSettings, 'dictationMicrophoneDeviceId'>,
+): string | null =>
+  blank(s.dictationMicrophoneDeviceId) ? null : (s.dictationMicrophoneDeviceId?.trim() ?? null);
+
+export interface DictationAppTarget {
+  readonly exePath: string;
+  readonly name: string;
+}
+
+/** The app the `app` source captures, or null when none was chosen. A missing name is the file name. */
+export function resolveDictationAppTarget(
+  s: Pick<AppSettings, 'dictationAppExePath' | 'dictationAppName'>,
+): DictationAppTarget | null {
+  const exePath = s.dictationAppExePath?.trim() ?? '';
+  if (exePath === '') return null;
+  const name = s.dictationAppName?.trim() ?? '';
+  return { exePath, name: name === '' ? (exePath.split(/[\\/]/).pop() ?? exePath) : name };
+}

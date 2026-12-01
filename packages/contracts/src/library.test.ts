@@ -212,6 +212,36 @@ describe('library contracts', () => {
     );
   });
 
+  it('a settings patch can set every dictation field and reset it to the default', () => {
+    const patch = {
+      dictationEnabled: false,
+      dictationShortcut: 'CommandOrControl+Shift+Space',
+      dictationSource: 'app',
+      dictationAppExePath: 'C:\\Apps\\Zoom.exe',
+      dictationAppName: 'Zoom',
+      dictationMicrophoneDeviceId: 'mic-2',
+      dictationSoundsEnabled: false,
+    };
+    expect(settingsUpdate.input.safeParse({ patch }).success).toBe(true);
+    expect(
+      settingsUpdate.input.safeParse({
+        patch: {
+          dictationShortcut: null,
+          dictationSource: null,
+          dictationAppExePath: null,
+          dictationAppName: null,
+          dictationMicrophoneDeviceId: null,
+        },
+      }).success,
+    ).toBe(true);
+    expect(settingsUpdate.input.safeParse({ patch: { dictationEnabled: null } }).success).toBe(
+      false,
+    );
+    expect(
+      settingsUpdate.input.safeParse({ patch: { dictationSoundsEnabled: 'yes' } }).success,
+    ).toBe(false);
+  });
+
   it('the Projects shell tag exists and a project can be published as selected', () => {
     expect(shellTagSchema.safeParse('Projects').success).toBe(true);
     expect(shellTagSchema.safeParse('Folders').success).toBe(false);
