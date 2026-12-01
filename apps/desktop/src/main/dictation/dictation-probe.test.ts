@@ -22,6 +22,19 @@ describe('installDictationProbe', () => {
     expect(injector.typed).toEqual([]);
   });
 
+  it('exposes the text the fake field holds after corrections, and forgets it with the rest', () => {
+    const injector = new FakeTextInjector();
+    const probe = installDictationProbe(injector, {});
+
+    injector.typeText('I want to by');
+    injector.replaceText(1, 'uy');
+    expect(probe?.fieldText()).toBe('I want to buy');
+
+    probe?.clearTyped();
+    expect(probe?.fieldText()).toBe('');
+    expect(injector.replacements).toEqual([]);
+  });
+
   it('puts each fake window in the foreground', () => {
     const injector = new FakeTextInjector();
     const probe = installDictationProbe(injector, {});
@@ -51,6 +64,7 @@ describe('installDictationProbe', () => {
     const real: TextInjectorPort = {
       foregroundTarget: () => null,
       typeText: () => ({ sent: 0, expected: 0 }),
+      replaceText: () => ({ sent: 0, expected: 0 }),
     };
     const host: Record<string, unknown> = {};
     expect(installDictationProbe(real, host)).toBeUndefined();

@@ -20,6 +20,7 @@ import type {
   TextInjectorPort,
   TypeTextResult,
 } from '@vozella/core';
+import { isBackspaceCount } from '@vozella/core';
 import type { ProcessJobPort } from '../llama/process-guard';
 import type { NativeAddon, NativeKeyChord, NativeSessionMonitor } from './addon';
 import { parseKeyChord } from './key-chord';
@@ -191,6 +192,15 @@ export class NativeTextInjector implements TextInjectorPort {
 
   typeText(text: string): TypeTextResult {
     const r = this.addon.typeText(text);
+    return { sent: r.sent, expected: r.expected };
+  }
+
+  replaceText(backspaces: number, text: string): TypeTextResult {
+    // napi would wrap a negative count and truncate a fraction; refuse both before the addon.
+    if (!isBackspaceCount(backspaces)) {
+      throw new RangeError(`cannot press ${String(backspaces)} backspaces`);
+    }
+    const r = this.addon.replaceText(backspaces, text);
     return { sent: r.sent, expected: r.expected };
   }
 }

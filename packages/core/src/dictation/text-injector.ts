@@ -70,6 +70,18 @@ export function fieldHoldReason(
   return null;
 }
 
+/**
+ * The most Backspaces one `replaceText` may press, the same cap as the native addon. A
+ * correction only erases what dictation typed for the current utterance; a larger count is a bug
+ * that would erase the user's own text.
+ */
+export const MAX_BACKSPACES = 1024;
+
+/** A whole number of Backspaces from zero up to `MAX_BACKSPACES`. */
+export function isBackspaceCount(n: number): boolean {
+  return Number.isInteger(n) && n >= 0 && n <= MAX_BACKSPACES;
+}
+
 /** Types text into the focused field of another app. Never uses the clipboard. */
 export interface TextInjectorPort {
   /** Null when no window is in the foreground. */
@@ -79,4 +91,11 @@ export interface TextInjectorPort {
    * Control characters are typed as spaces: a line never presses Enter or Tab.
    */
   typeText(text: string): TypeTextResult;
+  /**
+   * Presses Backspace `backspaces` times, then types `text`, all in a single OS call, so a
+   * correction is applied whole or not at all relative to the user's own keys. Backspaces count
+   * graphemes (see `typingEdit`). Control characters are typed as spaces. Throws a RangeError,
+   * sending nothing, when `backspaces` is not a whole number from 0 to `MAX_BACKSPACES`.
+   */
+  replaceText(backspaces: number, text: string): TypeTextResult;
 }

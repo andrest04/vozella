@@ -45,6 +45,10 @@ class FakeInjector implements TextInjectorPort {
     if (this.respond) return this.respond(text);
     return { sent: text.length * 2, expected: text.length * 2 };
   }
+  replaceText(backspaces: number, text: string): TypeTextResult {
+    const expected = (backspaces + text.length) * 2;
+    return { sent: expected, expected };
+  }
 }
 
 /** A gate the test opens by hand. */

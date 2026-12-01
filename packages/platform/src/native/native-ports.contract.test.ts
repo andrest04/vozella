@@ -6,6 +6,7 @@ import type {
   HoldKeyEvent,
   HoldKeyPort,
   TextInjectorPort,
+  TypingEdit,
 } from '@vozella/core';
 import { FakeAudioCapture } from '../fakes/fake-audio-capture';
 import { FakeHoldKey } from '../fakes/fake-hold-key';
@@ -55,6 +56,10 @@ function stubAddon(overrides: Partial<NativeAddon> = {}): NativeAddon {
       blocked: false,
     }),
     typeText: (text) => ({ sent: text.length * 2, expected: text.length * 2 }),
+    replaceText: (backspaces, text) => ({
+      sent: (backspaces + text.length) * 2,
+      expected: (backspaces + text.length) * 2,
+    }),
     startKeyHook: () => ({
       setChord: () => undefined,
       setEscapeCapture: () => undefined,
@@ -214,23 +219,55 @@ describe('NativeHoldKey', () => {
 });
 
 /** A stub addon that records what it was asked to type, as the OS would receive it. */
-function recordingAddon(): { addon: NativeAddon; typed: string[] } {
+function recordingAddon(): { addon: NativeAddon; typed: string[]; replaced: TypingEdit[] } {
   const typed: string[] = [];
+  const replaced: TypingEdit[] = [];
   const addon = stubAddon({
     typeText: (text) => {
       if (text !== '') typed.push(text);
       return { sent: text.length * 2, expected: text.length * 2 };
     },
+    replaceText: (backspaces, text) => {
+      if (backspaces < 0 || backspaces > 1024) throw new Error('backspaces exceed the maximum');
+      if (backspaces > 0 || text !== '') replaced.push({ backspaces, text });
+      const expected = (backspaces + text.length) * 2;
+      return { sent: expected, expected };
+    },
   });
-  return { addon, typed };
+  return { addon, typed, replaced };
 }
 
 /** The same assertions run against the fake and the native adapter. */
 function textInjectorContract(
   name: string,
-  make: () => { injector: TextInjectorPort; typed: () => readonly string[] },
+  make: () => {
+    injector: TextInjectorPort;
+    typed: () => readonly string[];
+    replaced: () => readonly TypingEdit[];
+  },
 ) {
   describe(`TextInjectorPort contract: ${name}`, () => {
+    it('erases then types in one call and reports every event sent', () => {
+      const { injector, replaced } = make();
+      const result = injector.replaceText(2, 'é');
+      expect(replaced()).toEqual([{ backspaces: 2, text: 'é' }]);
+      expect(result).toEqual({ sent: 6, expected: 6 });
+    });
+
+    it('replaces nothing for no backspaces and no text', () => {
+      const { injector, replaced } = make();
+      expect(injector.replaceText(0, '')).toEqual({ sent: 0, expected: 0 });
+      expect(replaced()).toEqual([]);
+    });
+
+    it('refuses a bad backspace count before sending anything', () => {
+      const { injector, replaced } = make();
+      for (const n of [-1, 2.5, Number.NaN, 1025]) {
+        expect(() => injector.replaceText(n, 'x')).toThrow(RangeError);
+      }
+      expect(replaced()).toEqual([]);
+    });
+
     it('types the text and reports every event sent', () => {
       const { injector, typed } = make();
       const result = injector.typeText('qué tal');
@@ -263,11 +300,11 @@ function textInjectorContract(
 
 textInjectorContract('fake', () => {
   const injector = new FakeTextInjector();
-  return { injector, typed: () => injector.typed };
+  return { injector, typed: () => injector.typed, replaced: () => injector.replacements };
 });
 textInjectorContract('native adapter over a stub addon', () => {
-  const { addon, typed } = recordingAddon();
-  return { injector: new NativeTextInjector(addon), typed: () => typed };
+  const { addon, typed, replaced } = recordingAddon();
+  return { injector: new NativeTextInjector(addon), typed: () => typed, replaced: () => replaced };
 });
 
 describe('NativeTextInjector', () => {
@@ -302,6 +339,13 @@ describe('NativeTextInjector', () => {
   it('reports a short count from the addon unchanged', () => {
     const addon = stubAddon({ typeText: () => ({ sent: 0, expected: 4 }) });
     expect(new NativeTextInjector(addon).typeText('hi')).toEqual({ sent: 0, expected: 4 });
+  });
+
+  it('passes the replacement to the addon and reports its short count unchanged', () => {
+    const replaceText = vi.fn<NativeAddon['replaceText']>(() => ({ sent: 2, expected: 8 }));
+    const injector = new NativeTextInjector(stubAddon({ replaceText }));
+    expect(injector.replaceText(3, 'a')).toEqual({ sent: 2, expected: 8 });
+    expect(replaceText).toHaveBeenCalledWith(3, 'a');
   });
 });
 
@@ -407,6 +451,12 @@ describe('createNativePorts', () => {
     const older: Partial<NativeAddon> = { ...stubAddon() };
     delete older.foregroundTarget;
     delete older.typeText;
+    expect(() => loadNativeAddon('x.node', () => older)).toThrow(/expected API/);
+  });
+
+  it('rejects an addon without the replace text export', () => {
+    const older: Partial<NativeAddon> = { ...stubAddon() };
+    delete older.replaceText;
     expect(() => loadNativeAddon('x.node', () => older)).toThrow(/expected API/);
   });
 

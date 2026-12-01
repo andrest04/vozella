@@ -36,6 +36,7 @@ function addon(overrides: Partial<NativeAddon> = {}): NativeAddon {
     assignToKillOnCloseJob: () => undefined,
     foregroundTarget: () => null,
     typeText: () => ({ sent: 0, expected: 0 }),
+    replaceText: () => ({ sent: 0, expected: 0 }),
     startKeyHook: () => ({
       setChord: () => undefined,
       setEscapeCapture: () => undefined,

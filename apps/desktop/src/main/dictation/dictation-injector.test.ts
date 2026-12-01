@@ -41,5 +41,6 @@ describe('dictationInjector', () => {
     });
     expect(injector.foregroundTarget()).toBeNull();
     expect(injector.typeText('hola')).toEqual({ sent: 0, expected: 8 });
+    expect(injector.replaceText(2, 'sí')).toEqual({ sent: 0, expected: 8 });
   });
 });

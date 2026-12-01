@@ -12,7 +12,9 @@ export type FakeForeground = 'notepad' | 'none' | 'own-window' | 'blocked' | 'ot
 export interface DictationProbe {
   /** Every string typed so far, in order, as dictation sent it. */
   typed(): string[];
-  /** Forgets what was typed, so a test starts from nothing. */
+  /** The text the fake focused field holds now, corrections applied. */
+  fieldText(): string;
+  /** Forgets what was typed and corrected and empties the field, so a test starts from nothing. */
   clearTyped(): void;
   /** Puts one of the fake windows in the foreground, or none. */
   setForeground(foreground: FakeForeground): void;
@@ -42,8 +44,11 @@ export function installDictationProbe(
   if (!(injector instanceof FakeTextInjector)) return undefined;
   const probe: DictationProbe = {
     typed: () => [...injector.typed],
+    fieldText: () => injector.fieldText,
     clearTyped: () => {
       injector.typed.length = 0;
+      injector.replacements.length = 0;
+      injector.fieldText = '';
     },
     setForeground: (foreground) => {
       if (!Object.hasOwn(FOREGROUNDS, foreground)) {

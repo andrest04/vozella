@@ -103,6 +103,11 @@ export interface NativeAddon {
   /** Types the text with one SendInput call. Throws only off Windows. */
   typeText(text: string): NativeTypeTextResult;
   /**
+   * Presses Backspace `backspaces` times then types the text, in one SendInput call. Throws for
+   * more than 1024 backspaces (before sending anything) and always off Windows.
+   */
+  replaceText(backspaces: number, text: string): NativeTypeTextResult;
+  /**
    * Installs a low-level keyboard hook for one chord on its own thread. `onEvent` receives
    * "down", "up" and, while captured, "escape". Throws when the chord cannot be held or the
    * hook cannot be installed (and always off Windows).
@@ -133,6 +138,7 @@ export function loadNativeAddon(addonPath: string, load: (path: string) => unkno
     typeof addon.assignToKillOnCloseJob !== 'function' ||
     typeof addon.foregroundTarget !== 'function' ||
     typeof addon.typeText !== 'function' ||
+    typeof addon.replaceText !== 'function' ||
     typeof addon.startKeyHook !== 'function'
   ) {
     throw new Error(`native addon at ${addonPath} does not expose the expected API`);

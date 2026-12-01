@@ -12,6 +12,7 @@ export interface DictationInjectorDeps {
 const unavailableInjector: TextInjectorPort = {
   foregroundTarget: () => null,
   typeText: (text) => ({ sent: 0, expected: text.length * 2 }),
+  replaceText: (backspaces, text) => ({ sent: 0, expected: (backspaces + text.length) * 2 }),
 };
 
 /**
