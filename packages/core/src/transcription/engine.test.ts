@@ -57,7 +57,7 @@ describe('latency profiles and geometry', () => {
       expect([0, 1, 3, 6, 13]).toContain(rightContextFrames(profile));
     }
   });
-  it('IsLiveProfile_DictationIsHeardLiveLikeTheMeetingLivePass', () => {
+  it('IsLiveProfile_DictationIsHeardLiveLikeTheMeetingPass', () => {
     expect(isLiveProfile('live')).toBe(true);
     expect(isLiveProfile('dictation')).toBe(true);
     expect(isLiveProfile('offline')).toBe(false);
