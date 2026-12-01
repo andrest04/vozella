@@ -54,18 +54,34 @@ describe('SafeStorageKeyStore', () => {
 
   it('keeps the key of a transcription-only provider next to the API engines, apart from them', async () => {
     const first = new SafeStorageKeyStore({ file, cipher: fakeCipher() });
-    await first.set('Deepgram', 'dg-secret-value');
     await first.set('ElevenLabs', 'xi-secret-value');
     await first.set('Groq', 'gsk-other');
-    expect(fs.readFileSync(file, 'utf8')).not.toContain('dg-secret-value');
     expect(fs.readFileSync(file, 'utf8')).not.toContain('xi-secret-value');
 
     const second = new SafeStorageKeyStore({ file, cipher: fakeCipher() });
-    expect(await second.get('Deepgram')).toBe('dg-secret-value');
-    await second.delete('Deepgram');
-    expect(await second.has('Deepgram')).toBe(false);
     expect(await second.get('ElevenLabs')).toBe('xi-secret-value');
+    await second.delete('ElevenLabs');
+    expect(await second.has('ElevenLabs')).toBe(false);
     expect(await second.get('Groq')).toBe('gsk-other');
+  });
+
+  it('keeps a saved key of a kind this version no longer offers when another key is saved', async () => {
+    // A file from an earlier version: the key of a transcription provider that was removed.
+    const earlier = JSON.stringify({ Retired: 'old-secret-value', Groq: 'gsk-kept' });
+    fs.writeFileSync(
+      file,
+      Buffer.from(`enc:${Buffer.from(earlier).toString('hex')}`).toString('base64'),
+    );
+
+    const store = new SafeStorageKeyStore({ file, cipher: fakeCipher() });
+    await store.set('ElevenLabs', 'xi-new');
+    await store.delete('Groq');
+
+    const text = Buffer.from(fs.readFileSync(file, 'utf8'), 'base64').toString().slice(4);
+    expect(JSON.parse(Buffer.from(text, 'hex').toString())).toEqual({
+      Retired: 'old-secret-value',
+      ElevenLabs: 'xi-new',
+    });
   });
 
   it('trims the key and deletes it', async () => {

@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../app/test-providers';
+import { resetLiveQuestionsStore } from '../record/use-live-questions';
 import { PANEL_OPEN_KEY, PANEL_WIDTH_KEY } from './ai-panel-layout';
 import { AiPanelArea } from './AiPanel';
 
@@ -242,6 +243,28 @@ describe('AiPanel scope chip', () => {
     } finally {
       Reflect.deleteProperty(window, 'matchMedia');
     }
+  });
+
+  it('in Live scope the open panel is where the main window shows a detected question', async () => {
+    resetLiveQuestionsStore();
+    const api = install({ isCaptureActive: true });
+    mount();
+    await screen.findByTestId('BadgeChatLive');
+    await api.emit('recording.questionDetected', {
+      id: 'q1',
+      body: 'What is the budget?',
+      atMs: 4000,
+      confirmed: true,
+    });
+    // Closed, the panel neither shows nor announces the card.
+    expect(screen.queryByTestId('LiveQuestionCard')).toBeNull();
+    expect(screen.getByTestId('LiveQuestionAnnouncement').textContent).toBe('');
+    await openFromLauncher();
+    const card = within(panel()).getByRole('region', { name: 'Question detected' });
+    expect(within(card).getByTestId('LiveQuestionBody').textContent).toBe('What is the budget?');
+    expect(screen.getByTestId('LiveQuestionAnnouncement').textContent).toBe(
+      'Question detected: What is the budget?',
+    );
   });
 
   it('shows the meeting title, and the plain label when the meeting is gone', async () => {

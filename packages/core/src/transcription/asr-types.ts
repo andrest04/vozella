@@ -25,8 +25,6 @@ export interface AsrResult {
 export type AsrLatencyProfile = 'live' | 'offline';
 
 /** Frames of 80 ms. Only 0, 1, 3, 6 and 13 are values the model supports. */
-export const SUPPORTED_RIGHT_CONTEXT_FRAMES: readonly number[] = [0, 1, 3, 6, 13];
-
 export function rightContextFrames(profile: AsrLatencyProfile): number {
   return profile === 'live' ? 6 : 13;
 }

@@ -63,8 +63,8 @@ describe('the en/es string catalogs', () => {
   });
 
   it('the lookup honors the requested locale (CoreStringsTests)', () => {
-    expect(createLookup(catalogs, 'en')('Sample_Greeting')).toBe('Hello');
-    expect(createLookup(catalogs, 'es')('Sample_Greeting')).toBe('Hola');
+    expect(createLookup(catalogs, 'en')('Nav_Settings')).toBe('Settings');
+    expect(createLookup(catalogs, 'es')('Nav_Settings')).toBe('Configuración');
   });
 });
 
@@ -208,12 +208,9 @@ describe('references in the code', () => {
    * Anything else in these groups must be referenced, so a converted key that stops being used
    * (or never was) fails here instead of rotting.
    *
-   * The Grok (xAI) provider was removed (owner decision 2026-11-03, may return later). Its
-   * Settings_ keys are gone; Xai_ProviderName remains in en.json and es.json, read only by the
-   * recording strings test. Xai_FeedbackModel is not one of them: the Claude Code and Codex model
-   * line still uses it.
+   * The Grok (xAI) provider was removed (owner decision 2026-11-03, may return later), and its
+   * keys with it. Xai_FeedbackModel stays: the Claude Code and Codex model line still uses it.
    */
-  const REMOVED_PROVIDER_KEYS = /^Xai_(?!FeedbackModel$)/;
   const UNUSED_BY_DECISION: string[] = [
     // The CLI setup dropped the effort help text (the Select lists the values); the carried-over
     // catalog keeps its keys.
@@ -230,7 +227,6 @@ describe('references in the code', () => {
     const unreferenced = Object.keys(en)
       .filter((key) => groups.test(key))
       .filter((key) => !uses(key))
-      .filter((key) => !REMOVED_PROVIDER_KEYS.test(key))
       .filter((key) => !UNUSED_BY_DECISION.includes(key));
     expect(unreferenced).toEqual([]);
   });

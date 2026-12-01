@@ -15,7 +15,7 @@ export interface LiveQuestionSlotProps {
 }
 
 /**
- * Where a detected question appears: the Record dock, the pill and the AI panel in Live scope.
+ * Where a detected question appears: the pill and the AI panel in Live scope.
  * The polite live region is always mounted, so a new card is announced once it lands; it stays
  * silent while `show` is false so a window never announces the same card twice.
  */

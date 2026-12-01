@@ -4,10 +4,8 @@ import {
   InvalidCliOptionError,
   claudeImageArgs,
   claudePrintArgs,
-  claudeStreamArgs,
   codexExecArgs,
   codexImageArgs,
-  codexStreamArgs,
   validateCliOption,
 } from './cli-invocation';
 
@@ -82,40 +80,6 @@ describe('Codex exec invocation', () => {
       '-',
       '-m',
       'gpt-5.6',
-    ]);
-  });
-});
-
-describe('streaming invocation', () => {
-  it('asks Claude for partial stream-json events, keeping model, effort and web search', () => {
-    expect(claudeStreamArgs({ model: 'sonnet', effort: 'low', webSearch: true })).toEqual([
-      '-p',
-      ...CLAUDE_LEAN_FLAGS,
-      '--model',
-      'sonnet',
-      '--effort',
-      'low',
-      '--tools',
-      'WebSearch',
-      '--allowedTools',
-      'WebSearch',
-      '--output-format',
-      'stream-json',
-      '--verbose',
-      '--include-partial-messages',
-    ]);
-  });
-
-  it('asks Codex exec for JSONL events, keeping --search before exec', () => {
-    expect(codexStreamArgs({ model: 'gpt-5.6', effort: 'low', webSearch: true })).toEqual([
-      '--search',
-      'exec',
-      '-',
-      '-m',
-      'gpt-5.6',
-      '-c',
-      'model_reasoning_effort="low"',
-      '--json',
     ]);
   });
 });

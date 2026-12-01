@@ -1,11 +1,13 @@
 import type { RecordingAnswerDto } from '@vozella/contracts';
 import { create } from 'zustand';
 import { readStored, writeStored } from '../../app/preference-storage';
+import type { StringKey } from '../../i18n/translate';
 
 /**
- * The live ask of the Record page (typed part). Main streams the answer through
- * `recording.answer`; the page keeps the last one and the state of the web toggle, which outlives
- * a take. Armed questions and auto-detection were dropped by the owner on 2026-11-03.
+ * The live ask of a window (typed part). Main streams the answer through `recording.answer`; the
+ * window keeps the last one and the state of the web toggle, which outlives a take. The pill asks
+ * through it; the Record page shows the answer. Armed questions and auto-detection were dropped by
+ * the owner on 2026-11-03.
  */
 
 const WEB_KEY = 'vozella.liveWebSearch';
@@ -17,6 +19,20 @@ export const IDLE_ANSWER: RecordingAnswerDto = {
   usedWeb: false,
   canUseWebSearch: false,
 };
+
+/** The words of a failed answer: a catalog key is translated, ready text is shown as it is. */
+export const answerErrorMessage = (
+  answer: RecordingAnswerDto,
+  translate: (key: StringKey) => string,
+): string => {
+  const { error } = answer;
+  if (error === null) return '';
+  return error.key === null ? error.text : translate(error.key as StringKey);
+};
+
+/** True when no summary engine could take the ask: the window offers the engine setup. */
+export const needsEngineSetup = (answer: RecordingAnswerDto): boolean =>
+  answer.error?.reason === 'no-provider';
 
 export interface LiveAskStore {
   readonly answer: RecordingAnswerDto;

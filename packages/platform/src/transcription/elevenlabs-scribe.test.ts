@@ -3,7 +3,6 @@ import {
   ELEVENLABS_API_KEY_HEADER,
   ELEVENLABS_BASE_URL,
   ELEVENLABS_BATCH_MODELS,
-  ELEVENLABS_DEFAULT_BATCH_MODEL,
   ELEVENLABS_DEFAULT_LIVE_MODEL,
   ELEVENLABS_LIVE_MODELS,
   ELEVENLABS_REALTIME_SAMPLE_RATE,
@@ -26,7 +25,6 @@ describe('elevenlabs-scribe: constants', () => {
     // The default of the engine row in core: v3's batch id is not confirmed yet.
     expect(ELEVENLABS_BATCH_MODELS).toEqual(['scribe_v2', 'scribe_v3']);
     expect(ELEVENLABS_LIVE_MODELS).toEqual(['scribe_v2_realtime', 'scribe_v3_live']);
-    expect(ELEVENLABS_DEFAULT_BATCH_MODEL).toBe('scribe_v2');
     expect(ELEVENLABS_DEFAULT_LIVE_MODEL).toBe('scribe_v2_realtime');
   });
 });

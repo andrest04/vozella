@@ -7,15 +7,15 @@ import {
   verifyTranscriptionProviderKey,
 } from './transcription-provider-keys';
 
-const KEY = 'dg-secret-key-123';
-const deepgram = TRANSCRIPTION_PROVIDERS.Deepgram;
+const KEY = 'xi-secret-key-123';
+const elevenLabs = TRANSCRIPTION_PROVIDERS.ElevenLabs;
 
 /** The fake store through the port, which takes every kind that holds a key. */
 const emptyStore = (): ApiKeyStore => new FakeApiKeyStore();
 
 async function storeWithKey(): Promise<ApiKeyStore> {
   const keys = emptyStore();
-  await keys.set('Deepgram', KEY);
+  await keys.set('ElevenLabs', KEY);
   return keys;
 }
 
@@ -26,21 +26,7 @@ const failure = (run: Promise<unknown>): Promise<unknown> =>
   );
 
 describe('verifyTranscriptionProviderKey', () => {
-  it('asks Deepgram for the projects of the key, with the Token scheme', async () => {
-    const fake = new FakeFetch({ chunks: ['{"projects":[]}'] });
-    await verifyTranscriptionProviderKey(deepgram, ` ${KEY} `, fake.fetch);
-    expect(fake.calls).toHaveLength(1);
-    expect(fake.calls[0]).toMatchObject({
-      url: 'https://api.deepgram.com/v1/projects',
-      method: 'GET',
-      headers: { authorization: `Token ${KEY}` },
-      body: null,
-      form: null,
-    });
-  });
-
   it('asks ElevenLabs for a realtime Scribe token, with the bare key in its own header', async () => {
-    const elevenLabs = TRANSCRIPTION_PROVIDERS.ElevenLabs;
     const fake = new FakeFetch({ chunks: ['{"token":"sutkn_test"}'] });
     await verifyTranscriptionProviderKey(elevenLabs, ` ${KEY} `, fake.fetch);
     expect(fake.calls).toHaveLength(1);
@@ -60,9 +46,7 @@ describe('verifyTranscriptionProviderKey', () => {
       status: 401,
       chunks: [`{"detail":{"status":"invalid_api_key","message":"${KEY}"}}`],
     });
-    const error = await failure(
-      verifyTranscriptionProviderKey(TRANSCRIPTION_PROVIDERS.ElevenLabs, KEY, fake.fetch),
-    );
+    const error = await failure(verifyTranscriptionProviderKey(elevenLabs, KEY, fake.fetch));
     expect(error).toMatchObject({ kind: 'KeyInvalid', displayName: 'ElevenLabs' });
     expect(JSON.stringify(error)).not.toContain(KEY);
   });
@@ -74,23 +58,15 @@ describe('verifyTranscriptionProviderKey', () => {
     'reads a spent ElevenLabs credit (%j) as QuotaExceeded, not as a bad key',
     async (reply) => {
       const fake = new FakeFetch(reply);
-      const error = await failure(
-        verifyTranscriptionProviderKey(TRANSCRIPTION_PROVIDERS.ElevenLabs, KEY, fake.fetch),
-      );
+      const error = await failure(verifyTranscriptionProviderKey(elevenLabs, KEY, fake.fetch));
       expect(error).toMatchObject({ kind: 'QuotaExceeded', displayName: 'ElevenLabs' });
     },
   );
 
-  it('keeps reading a Deepgram 401 as a bad key, whatever its body says', async () => {
-    const fake = new FakeFetch({ status: 401, chunks: ['{"detail":{"status":"quota_exceeded"}}'] });
-    const error = await failure(verifyTranscriptionProviderKey(deepgram, KEY, fake.fetch));
-    expect(error).toMatchObject({ kind: 'KeyInvalid' });
-  });
-
   it('accepts any 2xx answer, whatever its body', async () => {
     const fake = new FakeFetch({ status: 200, chunks: ['not json'] });
     await expect(
-      verifyTranscriptionProviderKey(deepgram, KEY, fake.fetch),
+      verifyTranscriptionProviderKey(elevenLabs, KEY, fake.fetch),
     ).resolves.toBeUndefined();
   });
 
@@ -98,9 +74,9 @@ describe('verifyTranscriptionProviderKey', () => {
     'fails as KeyMissing without a key (%j), before any request',
     async (key) => {
       const fake = new FakeFetch({});
-      const error = await failure(verifyTranscriptionProviderKey(deepgram, key, fake.fetch));
+      const error = await failure(verifyTranscriptionProviderKey(elevenLabs, key, fake.fetch));
       expect(error).toBeInstanceOf(ApiProviderError);
-      expect(error).toMatchObject({ kind: 'KeyMissing', displayName: 'Deepgram' });
+      expect(error).toMatchObject({ kind: 'KeyMissing', displayName: 'ElevenLabs' });
       expect(fake.calls).toHaveLength(0);
     },
   );
@@ -110,29 +86,30 @@ describe('verifyTranscriptionProviderKey', () => {
     [{ status: 403 }, 'KeyInvalid'],
     [{ status: 402, chunks: ['{"err_code":"ASR_PAYMENT_REQUIRED"}'] }, 'QuotaExceeded'],
     [{ status: 429, chunks: ['{"err_code":"TOO_MANY_REQUESTS"}'] }, 'RateLimited'],
-    [{ status: 500 }, 'Unknown'],
+    // A speech provider that is down is busy for now: the next try may pass.
+    [{ status: 500 }, 'TimedOut'],
     [{ networkError: true }, 'Network'],
   ] as const satisfies readonly (readonly [FakeHttpReply, string])[])(
     'maps %j to %s, like every other API call',
     async (reply, kind) => {
       const fake = new FakeFetch(reply);
-      const error = await failure(verifyTranscriptionProviderKey(deepgram, KEY, fake.fetch));
+      const error = await failure(verifyTranscriptionProviderKey(elevenLabs, KEY, fake.fetch));
       expect(error).toBeInstanceOf(ApiProviderError);
-      expect(error).toMatchObject({ kind, displayName: 'Deepgram' });
+      expect(error).toMatchObject({ kind, displayName: 'ElevenLabs' });
     },
   );
 
   it('fails as TimedOut when the provider does not answer', async () => {
     const fake = new FakeFetch({ hang: true });
     const error = await failure(
-      verifyTranscriptionProviderKey(deepgram, KEY, fake.fetch, { timeoutMs: 5 }),
+      verifyTranscriptionProviderKey(elevenLabs, KEY, fake.fetch, { timeoutMs: 5 }),
     );
     expect(error).toMatchObject({ kind: 'TimedOut' });
   });
 
   it('never keeps the key in a failure', async () => {
     const fake = new FakeFetch({ status: 401, chunks: [`bad credentials: ${KEY}`] });
-    const error = await failure(verifyTranscriptionProviderKey(deepgram, KEY, fake.fetch));
+    const error = await failure(verifyTranscriptionProviderKey(elevenLabs, KEY, fake.fetch));
     expect(JSON.stringify(error)).not.toContain(KEY);
     expect((error as Error).message).not.toContain(KEY);
     expect(String((error as ApiProviderError).detail)).not.toContain(KEY);
@@ -147,41 +124,44 @@ describe('TranscriptionProviderKeys', () => {
 
   it('saves the key trimmed and answers only that one is set', async () => {
     const store = emptyStore();
-    const answer = await service(store).keys.set('Deepgram', `  ${KEY}  `);
+    const answer = await service(store).keys.set('ElevenLabs', `  ${KEY}  `);
     expect(answer).toEqual({ status: 'saved', keySet: true });
-    expect(await store.get('Deepgram')).toBe(KEY);
+    expect(await store.get('ElevenLabs')).toBe(KEY);
     expect(JSON.stringify(answer)).not.toContain(KEY);
   });
 
   it('a blank key removes the saved one', async () => {
     const store = await storeWithKey();
-    expect(await service(store).keys.set('Deepgram', '   ')).toEqual({
+    expect(await service(store).keys.set('ElevenLabs', '   ')).toEqual({
       status: 'saved',
       keySet: false,
     });
-    expect(await store.has('Deepgram')).toBe(false);
+    expect(await store.has('ElevenLabs')).toBe(false);
   });
 
   it('removes the key', async () => {
     const store = await storeWithKey();
-    expect(await service(store).keys.clear('Deepgram')).toEqual({ status: 'saved', keySet: false });
-    expect(await store.get('Deepgram')).toBeNull();
+    expect(await service(store).keys.clear('ElevenLabs')).toEqual({
+      status: 'saved',
+      keySet: false,
+    });
+    expect(await store.get('ElevenLabs')).toBeNull();
   });
 
   it('keeps the keys of the API engines apart', async () => {
     const store = await storeWithKey();
     await store.set('Groq', 'gsk-other');
-    await service(store).keys.clear('Deepgram');
+    await service(store).keys.clear('ElevenLabs');
     expect(await store.get('Groq')).toBe('gsk-other');
   });
 
   it('without a store nothing can be saved, and there is nothing to remove', async () => {
     const { keys } = service(undefined);
-    expect(await keys.set('Deepgram', KEY)).toEqual({
+    expect(await keys.set('ElevenLabs', KEY)).toEqual({
       status: 'failed',
       errorKey: 'Ui_ApiKeyStoreUnavailable',
     });
-    expect(await keys.clear('Deepgram')).toEqual({ status: 'saved', keySet: false });
+    expect(await keys.clear('ElevenLabs')).toEqual({ status: 'saved', keySet: false });
   });
 
   it('a store that cannot encrypt answers with the reason, never the key', async () => {
@@ -192,25 +172,17 @@ describe('TranscriptionProviderKeys', () => {
       delete: () => Promise.reject(new Error('cannot write')),
     };
     const { keys } = service(broken);
-    const saved = await keys.set('Deepgram', KEY);
+    const saved = await keys.set('ElevenLabs', KEY);
     expect(saved).toEqual({ status: 'failed', errorKey: 'Ui_ApiKeyStoreUnavailable' });
     expect(JSON.stringify(saved)).not.toContain(KEY);
-    expect(await keys.clear('Deepgram')).toEqual({
+    expect(await keys.clear('ElevenLabs')).toEqual({
       status: 'failed',
       errorKey: 'Ui_ApiKeyStoreUnavailable',
     });
   });
 
-  it('verifies the saved key against the provider', async () => {
-    const { fake, keys } = service(await storeWithKey(), { chunks: ['{"projects":[]}'] });
-    expect(await keys.verify('Deepgram')).toEqual({ status: 'verified' });
-    expect(fake.calls[0]?.headers.authorization).toBe(`Token ${KEY}`);
-  });
-
-  it('verifies the saved ElevenLabs key with its own request', async () => {
-    const store = emptyStore();
-    await store.set('ElevenLabs', KEY);
-    const { fake, keys } = service(store, { chunks: ['{"token":"sutkn_test"}'] });
+  it('verifies the saved key against the provider, with its own request', async () => {
+    const { fake, keys } = service(await storeWithKey(), { chunks: ['{"token":"sutkn_test"}'] });
     expect(await keys.verify('ElevenLabs')).toEqual({ status: 'verified' });
     expect(fake.calls[0]).toMatchObject({
       url: 'https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',
@@ -221,17 +193,17 @@ describe('TranscriptionProviderKeys', () => {
 
   it('a rejected key is KeyInvalid, and no saved key is KeyMissing without a request', async () => {
     const rejected = service(await storeWithKey(), { status: 401 });
-    expect(await rejected.keys.verify('Deepgram')).toEqual({
+    expect(await rejected.keys.verify('ElevenLabs')).toEqual({
       status: 'failed',
       errorKey: 'Ui_ApiKeyInvalid',
     });
     const missing = service(emptyStore());
-    expect(await missing.keys.verify('Deepgram')).toEqual({
+    expect(await missing.keys.verify('ElevenLabs')).toEqual({
       status: 'failed',
       errorKey: 'Ui_ApiKeyMissing',
     });
     expect(missing.fake.calls).toHaveLength(0);
-    expect(await service(undefined).keys.verify('Deepgram')).toEqual({
+    expect(await service(undefined).keys.verify('ElevenLabs')).toEqual({
       status: 'failed',
       errorKey: 'Ui_ApiKeyMissing',
     });
@@ -239,6 +211,9 @@ describe('TranscriptionProviderKeys', () => {
 
   it('a failure that is not about the key keeps its own reason', async () => {
     const { keys } = service(await storeWithKey(), { networkError: true });
-    expect(await keys.verify('Deepgram')).toEqual({ status: 'failed', errorKey: 'Ui_ApiNetwork' });
+    expect(await keys.verify('ElevenLabs')).toEqual({
+      status: 'failed',
+      errorKey: 'Ui_ApiNetwork',
+    });
   });
 });

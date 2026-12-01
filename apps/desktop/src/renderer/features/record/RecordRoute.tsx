@@ -15,7 +15,6 @@ import { SourcesPanel, type SourcesSelection } from '../audio/SourcesPanel';
 import { openTranscriptionInSettings } from '../transcription/transcription-focus';
 import { useEngineStatus } from '../transcription/use-engine-status';
 import { AnswerCard } from './AnswerCard';
-import { LiveAskDock } from './LiveAskDock';
 import { LiveCanvas } from './LiveCanvas';
 import { ProcessingBar, RetryAction } from './ProcessingBar';
 import { needsCloudKey } from './needs-cloud-key';
@@ -358,12 +357,12 @@ export function RecordRoute() {
             statusText={captionText}
             emptyText={emptyText}
             side={
+              // Questions are asked from the pill and the AI panel; their answer shows here.
               <div className="flex min-w-0 flex-col gap-4">
                 <AnswerCard answer={answer} />
                 <NotepadPanel maxHeight={panels.notesMaxHeight} />
               </div>
             }
-            dock={<LiveAskDock enabled={state.phase === 'Recording'} />}
             sideBySide={panels.sideBySide}
           />
         </>

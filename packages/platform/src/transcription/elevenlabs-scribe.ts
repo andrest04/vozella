@@ -3,8 +3,6 @@ import {
   type ApiFailureKind,
   type SpeechToTextWord,
 } from '@vozella/core';
-import { deepgramSeconds, isJsonObject, secondsToMs } from './deepgram-listen';
-import { speechLanguageCode } from './openai-speech-to-text-client';
 
 /*
  * What ElevenLabs Scribe shares between its two forms: the upload of a finished piece
@@ -15,8 +13,25 @@ import { speechLanguageCode } from './openai-speech-to-text-client';
  * https://elevenlabs.io/docs/developers/resources/errors.
  */
 
+export type Json = Readonly<Record<string, unknown>>;
+
+export const isJsonObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A count of seconds from the wire; null for anything that is not a finite number. */
+export const wireSeconds = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+export const secondsToMs = (value: number): number => Math.max(0, Math.round(value * 1000));
+
 /** Without a trailing slash. */
 export const ELEVENLABS_BASE_URL = 'https://api.elevenlabs.io/v1';
+
+/**
+ * Two minutes without a byte. A piece is at most about a minute of audio and the answer arrives
+ * whole, so this is far above a healthy call and well below the five minutes of a chat answer.
+ */
+export const SPEECH_TO_TEXT_TIMEOUT_MS = 2 * 60 * 1000;
 
 /** The header that carries the key, on the upload and on the WebSocket handshake alike. */
 export const ELEVENLABS_API_KEY_HEADER = 'xi-api-key';
@@ -32,7 +47,6 @@ export type ElevenLabsBatchModel = (typeof ELEVENLABS_BATCH_MODELS)[number];
 export const ELEVENLABS_LIVE_MODELS = ['scribe_v2_realtime', 'scribe_v3_live'] as const;
 export type ElevenLabsLiveModel = (typeof ELEVENLABS_LIVE_MODELS)[number];
 
-export const ELEVENLABS_DEFAULT_BATCH_MODEL: ElevenLabsBatchModel = 'scribe_v2';
 export const ELEVENLABS_DEFAULT_LIVE_MODEL: ElevenLabsLiveModel = 'scribe_v2_realtime';
 
 const LIVE_PAIR: Readonly<Record<ElevenLabsBatchModel, ElevenLabsLiveModel>> = {
@@ -57,8 +71,10 @@ export function elevenLabsLiveModel(batchModel: string): ElevenLabsLiveModel {
  * holds it: `es-US` is `es`. Null for `auto` or a blank value: the field is then left out and
  * Scribe detects the language itself.
  */
-export const elevenLabsLanguageCode = (language: string): string | null =>
-  speechLanguageCode(language);
+export function elevenLabsLanguageCode(language: string): string | null {
+  const code = language.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+  return code === '' || code === 'auto' ? null : code;
+}
 
 /**
  * The spoken words of a Scribe `words[]`, with times in milliseconds. Scribe also lists the
@@ -72,11 +88,11 @@ export function elevenLabsWords(words: unknown): SpeechToTextWord[] {
   return words.flatMap((entry: unknown): SpeechToTextWord[] => {
     if (!isJsonObject(entry) || entry.type !== 'word') return [];
     const text = typeof entry.text === 'string' ? entry.text.trim() : '';
-    const start = deepgramSeconds(entry.start);
+    const start = wireSeconds(entry.start);
     if (text === '' || start === null) return [];
     const startMs = secondsToMs(start);
     return [
-      { text, startMs, endMs: Math.max(startMs, secondsToMs(deepgramSeconds(entry.end) ?? start)) },
+      { text, startMs, endMs: Math.max(startMs, secondsToMs(wireSeconds(entry.end) ?? start)) },
     ];
   });
 }

@@ -154,40 +154,20 @@ describe('transcription handlers', () => {
 
   it('saves and removes the key of a transcription-only provider, and publishes the status after each', async () => {
     const { call, controller, store } = setup();
-    const secret = 'dg-secret-key-123';
-    const saved = await call('transcription.setProviderKey', { kind: 'Deepgram', key: secret });
+    const secret = 'xi-secret-key-123';
+    const saved = await call('transcription.setProviderKey', { kind: 'ElevenLabs', key: secret });
     expect(saved).toEqual({ ok: true, value: { status: 'saved', keySet: true } });
     expect(JSON.stringify(saved)).not.toContain(secret);
-    expect(await store.get('Deepgram')).toBe(secret);
+    expect(await store.get('ElevenLabs')).toBe(secret);
     expect(controller.refreshStatus).toHaveBeenCalledTimes(1);
 
-    const cleared = await call('transcription.clearProviderKey', { kind: 'Deepgram' });
+    const cleared = await call('transcription.clearProviderKey', { kind: 'ElevenLabs' });
     expect(cleared).toEqual({ ok: true, value: { status: 'saved', keySet: false } });
-    expect(await store.has('Deepgram')).toBe(false);
+    expect(await store.has('ElevenLabs')).toBe(false);
     expect(controller.refreshStatus).toHaveBeenCalledTimes(2);
   });
 
   it('verifies the saved key against the provider without changing anything', async () => {
-    const accepted = setup(true, { chunks: ['{"projects":[]}'] });
-    await accepted.store.set('Deepgram', 'dg-key');
-    expect(await accepted.call('transcription.verifyProviderKey', { kind: 'Deepgram' })).toEqual({
-      ok: true,
-      value: { status: 'verified' },
-    });
-    expect(accepted.fetch.calls.map((request) => request.url)).toEqual([
-      'https://api.deepgram.com/v1/projects',
-    ]);
-    expect(accepted.controller.refreshStatus).not.toHaveBeenCalled();
-
-    const refused = setup(true, { status: 401 });
-    await refused.store.set('Deepgram', 'dg-wrong');
-    expect(await refused.call('transcription.verifyProviderKey', { kind: 'Deepgram' })).toEqual({
-      ok: true,
-      value: { status: 'failed', errorKey: 'Ui_ApiKeyInvalid' },
-    });
-  });
-
-  it('verifies a saved ElevenLabs key with its own request', async () => {
     const accepted = setup(true, { chunks: ['{"token":"sutkn_test"}'] });
     await accepted.store.set('ElevenLabs', 'xi-key');
     expect(await accepted.call('transcription.verifyProviderKey', { kind: 'ElevenLabs' })).toEqual({
@@ -203,11 +183,20 @@ describe('transcription handlers', () => {
         { 'xi-api-key': 'xi-key' },
       ],
     ]);
+    expect(accepted.controller.refreshStatus).not.toHaveBeenCalled();
+
+    const refused = setup(true, { status: 401 });
+    await refused.store.set('ElevenLabs', 'xi-wrong');
+    expect(await refused.call('transcription.verifyProviderKey', { kind: 'ElevenLabs' })).toEqual({
+      ok: true,
+      value: { status: 'failed', errorKey: 'Ui_ApiKeyInvalid' },
+    });
   });
 
   it('takes no API engine on the provider key channels', async () => {
     const { call, store, controller } = setup();
-    for (const kind of ['Groq', 'OpenAi', 'Local']) {
+    // Deepgram was a transcription provider once: its channel is closed with the rest.
+    for (const kind of ['Groq', 'OpenAi', 'Deepgram', 'Local']) {
       expect(await call('transcription.setProviderKey', { kind, key: 'k' })).toMatchObject({
         ok: false,
       });
@@ -230,8 +219,8 @@ describe('transcription handlers', () => {
   it('an untrusted sender cannot save a key', async () => {
     const { call, store } = setup(false);
     expect(
-      await call('transcription.setProviderKey', { kind: 'Deepgram', key: 'dg-key' }),
+      await call('transcription.setProviderKey', { kind: 'ElevenLabs', key: 'xi-key' }),
     ).toMatchObject({ ok: false, error: { code: 'untrusted-sender' } });
-    expect(await store.has('Deepgram')).toBe(false);
+    expect(await store.has('ElevenLabs')).toBe(false);
   });
 });

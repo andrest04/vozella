@@ -19,15 +19,15 @@ Vozella writes every meeting down. It records the user's microphone plus system 
 ## Positioning
 
 - **Nothing joins the call.** No bot, no invite, no extra guest; capture happens on the user's PC.
-- **Transcription stays local.** The speech model runs on the PC. The saved transcript is generated from the recording after the user stops; the live text is only a preview.
+- **Transcription is local by default.** The speech model (NeMo Nemotron) runs on the PC. The saved transcript is generated from the recording after the user stops; the live text is only a preview. The only cloud alternative is ElevenLabs, with the user's own API key, for both the saved transcript and the live text; while it is selected, the meeting audio goes to ElevenLabs, and the product says so.
 - **The user chooses who reads the transcript.** Summaries and chat run on a local GGUF model (no account) or on an engine the user picks: their own signed-in Claude Code or Codex CLI, or their own API key (OpenAI, Anthropic, Gemini, or any OpenAI-compatible server). Cloud engines send the text to that provider, and the product says so.
 - **Meetings are files.** Each meeting is a Markdown file with its recording next to it in `Documents\Vozella`, usable in any editor and kept if the user stops using Vozella.
 
 ## Operating Context
 
 - Used alongside a live call: a recording pill, a Live copilot window that stays on top, detected questions, and "What did I miss?".
-- Proactive entry points: Windows calendar reminders about one minute before meetings with two or more people, and a popup when a Zoom, Teams or Meet call is detected.
-- After the call: transcript, summary, action items, templates; optional speaker labels for up to four voices.
+- Proactive entry point: a popup when a Zoom, Teams or Meet call is detected.
+- After the call: transcript, summary, action items (open items with a date can be saved to a calendar file, `.ics`), templates; optional speaker labels for up to four voices.
 - Projects: a flat list of projects (no nesting). A project holds related meetings, written instructions that shape summaries and answers, and context files copied into the project. Its page has Meetings and Chats tabs and a primary action, "Start meeting in this project". Meetings that belong to no project are listed under "No project".
 - Library: every meeting in one flat list, filtered by project, date and status, with search, and chat scoped to one meeting, a project, or all meetings. Chats are saved per project (or per no project) and can be reopened, renamed and deleted. Answers link back to source meetings.
 - Audio can also be imported.
@@ -36,8 +36,7 @@ Vozella writes every meeting down. It records the user's microphone plus system 
 
 - Status: beta, Windows only, unsigned NSIS installer published from GitHub Actions on pushes to `main`.
 - Transcription languages: auto, English, Spanish, Portuguese, French, German, Italian, Dutch, Japanese, Chinese. UI and summary languages: English and Spanish (both locales must stay in sync).
-- Optional TypeSafe integration sends the transcript to TypeSafe only after the user saves a key.
-- Stack: Electron + React renderer, typed IPC contracts, pure core packages, Node platform adapters, and a Rust native addon for audio, calendar, DPAPI, sessions and windows.
+- Stack: Electron + React renderer, typed IPC contracts, pure core packages, Node platform adapters, and a Rust native addon for audio capture and per-app audio sessions, window lookups, typing at the cursor, and child process cleanup.
 - The app has passing automated tests but is not yet validated with real meetings, real accounts, or the installer.
 - Terminology: "meeting", "recording", "transcript", "summary", "action items", "Live copilot", "library", "engine", "project", "No project" (a meeting that is in no project), "instructions", "context files", "chat history". "Folder" means only a folder on disk, such as the Library location; nothing in the library is a folder.
 

@@ -3,7 +3,6 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Providers } from '../../app/test-providers';
-import { LiveAskDock } from './LiveAskDock';
 import { LiveQuestionSlot } from './LiveQuestionSlot';
 import { resetLiveAskStore } from './use-live-ask';
 import { resetLiveQuestionsStore } from './use-live-questions';
@@ -134,23 +133,6 @@ describe('LiveQuestionSlot', () => {
       name: 'recording.ask',
       input: { question: QUESTION, webSearch: false },
     });
-  });
-
-  it('Ctrl+Enter in the live ask box asks the typed text, not the card', async () => {
-    render(
-      <Providers>
-        <LiveAskDock enabled />
-      </Providers>,
-    );
-    detect();
-    const box = screen.getByRole('textbox', { name: 'Type a question' });
-    await userEvent.type(box, 'What is the budget?');
-    await userEvent.keyboard('{Control>}{Enter}{/Control}');
-    await flush();
-    expect(calls).toEqual([
-      { name: 'recording.ask', input: { question: 'What is the budget?', webSearch: false } },
-    ]);
-    expect(screen.getByTestId('LiveQuestionCard')).toBeTruthy();
   });
 
   it('a hidden slot neither shows nor announces the card', () => {

@@ -27,13 +27,13 @@ import {
 const RATE = 16_000;
 const seconds = (count: number): Float32Array => new Float32Array(count * RATE).fill(0.25);
 
-function cloud(keys: readonly ApiKeyKind[] = ['Groq']) {
+function cloud(keys: readonly ApiKeyKind[] = ['ElevenLabs']) {
   const client = new ScriptedSpeechToTextClient();
   const timer = new FakeSpeechTimer();
   const lost: unknown[] = [];
   const clients = vi.fn(() => client);
   const provider = new CloudSpeechEngineProvider({
-    kind: 'Groq',
+    kind: 'ElevenLabs',
     keys: { has: (kind) => Promise.resolve(keys.includes(kind)) },
     client: clients,
     timer,
@@ -112,11 +112,11 @@ describe('speech engine providers', () => {
   });
 
   it('cloud: ready when the key of that provider is stored, with nothing to install', async () => {
-    expect(await cloud(['Groq']).provider.isReady()).toBe(true);
+    expect(await cloud(['ElevenLabs']).provider.isReady()).toBe(true);
     expect(await cloud([]).provider.isReady()).toBe(false);
     // Another provider's key is not this provider's key.
     expect(await cloud(['OpenAi']).provider.isReady()).toBe(false);
-    expect(cloud().provider.kind).toBe('Groq');
+    expect(cloud().provider.kind).toBe('ElevenLabs');
   });
 
   it('cloud: speaker labels are off whatever the pass asks for', async () => {
@@ -173,7 +173,7 @@ describe('offline pass over a cloud engine', () => {
 
   it('a failed piece fails the pass with the API failure, and closes the stream', async () => {
     const { client, provider } = cloud();
-    client.errors = [new ApiProviderError('Groq', 'KeyInvalid')];
+    client.errors = [new ApiProviderError('ElevenLabs', 'KeyInvalid')];
     const audio = new FakeAudioReader(seconds(5));
     const run = new TranscriptionService({ factory: provider, audio }).transcribe({
       audioPath: 'C:/a.wav',
@@ -182,7 +182,7 @@ describe('offline pass over a cloud engine', () => {
       speakerDiarization: false,
     });
     await expect(run).rejects.toBeInstanceOf(ApiProviderError);
-    await expect(run).rejects.toMatchObject({ kind: 'KeyInvalid', displayName: 'Groq' });
+    await expect(run).rejects.toMatchObject({ kind: 'KeyInvalid', displayName: 'ElevenLabs' });
     expect(audio.closed).toBe(1);
   });
 
@@ -283,7 +283,7 @@ describe('live pass over a cloud engine', () => {
     const status = new AsrBackendStatus();
     const live = new LiveTranscriptionService({ factory: provider, status });
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.errors = [new ApiProviderError('Groq', 'Unknown', 'boom')];
+    client.errors = [new ApiProviderError('ElevenLabs', 'Unknown', 'boom')];
     await feed(live, 16);
     await settle();
     await feed(live, 4);
@@ -299,7 +299,7 @@ describe('live pass over a cloud engine', () => {
     const { client, provider } = cloud();
     const live = new LiveTranscriptionService({ factory: provider });
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.errors = [new ApiProviderError('Groq', 'QuotaExceeded')];
+    client.errors = [new ApiProviderError('ElevenLabs', 'QuotaExceeded')];
     await feed(live, 16);
     await settle();
     await feed(live, 30);
@@ -490,14 +490,16 @@ describe('Stop with a cloud engine that is behind', () => {
     const deadline = stopDeadline();
     // A clock that does not move: the hold lasts until something cancels it.
     const provider = new CloudSpeechEngineProvider({
-      kind: 'Groq',
+      kind: 'ElevenLabs',
       keys: { has: () => Promise.resolve(true) },
       client: () => client,
       timer: new ManualSpeechTimer(),
     });
     const live = new LiveTranscriptionService({ factory: provider, stopWait: deadline.wait });
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.errors = [new ApiProviderError('Groq', 'RateLimited', null, undefined, 30 * 60_000)];
+    client.errors = [
+      new ApiProviderError('ElevenLabs', 'RateLimited', null, undefined, 30 * 60_000),
+    ];
     await feed(live, 16);
     await settle();
     expect(client.requests).toHaveLength(1);

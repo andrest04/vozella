@@ -44,7 +44,7 @@ import { ProviderMark } from './ProviderMark';
  * Tests that pin the order the user sees (the Settings list, the setup wizard, the wizard e2e)
  * name each engine on purpose and change with the product, not with the code.
  *
- * A provider that only transcribes (Deepgram) is not an API key engine. Its one declaration is its
+ * A provider that only transcribes (ElevenLabs) is not an API key engine. Its one declaration is its
  * row in core's `TRANSCRIPTION_PROVIDERS` (packages/core/src/settings/transcription-provider-table.ts),
  * plus its row in `CLOUD_TRANSCRIPTION_ENGINES`. The last `describe` blocks list what it needs by
  * hand (its kind in contracts, its name in both locales, its mark) and prove it is in no summary,

@@ -51,10 +51,8 @@ export interface RecordingSessionProps {
   readonly statusText: string;
   /** The placeholder of an empty canvas. */
   readonly emptyText: string;
-  /** The notes block, beside the canvas when there is room. */
+  /** The answer and notes block, beside the canvas when there is room. */
   readonly side: ReactNode;
-  /** The typed question box under the canvas. */
-  readonly dock?: ReactNode;
   readonly sideBySide: boolean;
 }
 
@@ -75,7 +73,6 @@ export function RecordingSession({
   statusText,
   emptyText,
   side,
-  dock = null,
   sideBySide,
 }: RecordingSessionProps) {
   const t = useT();
@@ -144,7 +141,7 @@ export function RecordingSession({
         }
         data-testid="record-session"
       >
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col">
           <LiveCanvas
             heading={t('RecordPage_LiveTranscript.Text')}
             live={!paused}
@@ -164,9 +161,9 @@ export function RecordingSession({
             }
             copied={copied}
             onCopy={null}
-            className="h-[clamp(16rem,calc(100vh-26rem),48rem)]"
+            // The canvas runs to the bottom of the window: no ask box sits under it any more.
+            className="h-[clamp(16rem,calc(100vh-23rem),48rem)]"
           />
-          {dock}
         </div>
         {side}
       </div>

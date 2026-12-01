@@ -67,15 +67,15 @@ describe('useSettingsPage: the key commands by kind of provider', () => {
       'transcription.clearProviderKey': () => ({ status: 'saved', keySet: false }),
     });
     await act(async () => {
-      expect(await model().setApiKey('Deepgram', 'dg-test')).toEqual({
+      expect(await model().setApiKey('ElevenLabs', 'xi-test')).toEqual({
         status: 'saved',
         keySet: true,
       });
-      expect(await model().clearApiKey('Deepgram')).toEqual({ status: 'saved', keySet: false });
+      expect(await model().clearApiKey('ElevenLabs')).toEqual({ status: 'saved', keySet: false });
     });
     expect(sent('transcription.')).toEqual([
-      { name: 'transcription.setProviderKey', input: { kind: 'Deepgram', key: 'dg-test' } },
-      { name: 'transcription.clearProviderKey', input: { kind: 'Deepgram' } },
+      { name: 'transcription.setProviderKey', input: { kind: 'ElevenLabs', key: 'xi-test' } },
+      { name: 'transcription.clearProviderKey', input: { kind: 'ElevenLabs' } },
     ]);
     // Never on the API engine channels, which refuse the kind.
     expect(calls.some((call) => /^settings\.(set|clear|verify)ApiKey$/.test(call.name))).toBe(
@@ -90,19 +90,12 @@ describe('useSettingsPage: the key commands by kind of provider', () => {
       'transcription.verifyProviderKey': () => ({ status: 'verified' }),
     });
     await act(async () => {
-      expect(await model().verifyApiKey('Deepgram')).toEqual({ status: 'verified', models: [] });
-    });
-    expect(sent('transcription.')).toEqual([
-      { name: 'transcription.verifyProviderKey', input: { kind: 'Deepgram' } },
-    ]);
-    expect(sent('settings.getPage')).toHaveLength(1);
-    await act(async () => {
       expect(await model().verifyApiKey('ElevenLabs')).toEqual({ status: 'verified', models: [] });
     });
-    expect(sent('transcription.').at(-1)).toEqual({
-      name: 'transcription.verifyProviderKey',
-      input: { kind: 'ElevenLabs' },
-    });
+    expect(sent('transcription.')).toEqual([
+      { name: 'transcription.verifyProviderKey', input: { kind: 'ElevenLabs' } },
+    ]);
+    expect(sent('settings.getPage')).toHaveLength(1);
   });
 
   it('passes on the reason of a failed Verify, and words a broken call as unknown', async () => {
@@ -110,14 +103,14 @@ describe('useSettingsPage: the key commands by kind of provider', () => {
       'transcription.verifyProviderKey': () => ({ status: 'failed', errorKey: 'Ui_ApiKeyInvalid' }),
     });
     await act(async () => {
-      expect(await refused.model().verifyApiKey('Deepgram')).toEqual({
+      expect(await refused.model().verifyApiKey('ElevenLabs')).toEqual({
         status: 'failed',
         errorKey: 'Ui_ApiKeyInvalid',
       });
     });
     const broken = await mount({});
     await act(async () => {
-      expect(await broken.model().verifyApiKey('Deepgram')).toEqual({
+      expect(await broken.model().verifyApiKey('ElevenLabs')).toEqual({
         status: 'failed',
         errorKey: 'Ui_ApiUnknown',
       });

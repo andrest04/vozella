@@ -115,30 +115,17 @@ describe('SettingsPageService.load', () => {
 
   it('says whether each cloud transcription engine has its key, and keeps the transcription-only providers out of the API engines', async () => {
     const none = await page().service.load();
-    expect(none.transcriptionKeys).toEqual({
-      Groq: false,
-      OpenAi: false,
-      Deepgram: false,
-      ElevenLabs: false,
-    });
+    expect(none.transcriptionKeys).toEqual({ ElevenLabs: false });
 
-    const some = await page({ keys: ['Groq', 'Deepgram'] }).service.load();
-    expect(some.transcriptionKeys).toEqual({
-      Groq: true,
-      OpenAi: false,
-      Deepgram: true,
+    const some = await page({ keys: ['Groq', 'ElevenLabs'] }).service.load();
+    expect(some.transcriptionKeys).toEqual({ ElevenLabs: true });
+    // The Groq key is a summary engine's key, not a transcription one.
+    expect(some.api.Groq.keySet).toBe(true);
+    expect((await page({ keys: ['Groq'] }).service.load()).transcriptionKeys).toEqual({
       ElevenLabs: false,
     });
-    expect((await page({ keys: ['ElevenLabs'] }).service.load()).transcriptionKeys).toEqual({
-      Groq: false,
-      OpenAi: false,
-      Deepgram: false,
-      ElevenLabs: true,
-    });
-    // An engine that is also an API engine shares that engine's key.
-    expect(some.api.Groq.keySet).toBe(true);
     // A transcription-only provider is never an API engine or a summary engine.
-    for (const kind of ['Deepgram', 'ElevenLabs']) {
+    for (const kind of ['ElevenLabs']) {
       expect(Object.keys(some.api)).not.toContain(kind);
       expect(some.engines.map((engine) => engine.kind as string)).not.toContain(kind);
     }

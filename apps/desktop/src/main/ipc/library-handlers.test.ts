@@ -384,9 +384,9 @@ describe('library handlers', () => {
   it('tells the app which fields a settings patch saved, and nothing for a refused patch', async () => {
     const saved = vi.fn();
     const t = await setup({ onSettingsSaved: saved });
-    await t.call('settings.update', { patch: { transcriptionEngine: 'Groq' } });
+    await t.call('settings.update', { patch: { transcriptionEngine: 'ElevenLabs' } });
     expect(saved).toHaveBeenCalledTimes(1);
-    expect(saved).toHaveBeenLastCalledWith({ transcriptionEngine: 'Groq' });
+    expect(saved).toHaveBeenLastCalledWith({ transcriptionEngine: 'ElevenLabs' });
     await t.call('settings.update', { patch: { bogus: 1 } });
     expect(saved).toHaveBeenCalledTimes(1);
   });

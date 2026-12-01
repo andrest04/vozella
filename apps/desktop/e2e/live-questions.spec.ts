@@ -5,9 +5,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { installEngine, launchApp, readyEnv, type LaunchedApp, setMainContentSize } from './launch';
 
 // Live question detection on the fake native build. The fake speech engine reads a question as
-// its second phrase (VOZELLA_FAKE_ASR_QUESTION=1, 3 to 6 s of audio). The card shows on the Record
-// page; Answer asks it through the live ask against the fake summary provider (no real CLI, no
-// account); Dismiss puts it away and the same question said again does not bring it back.
+// its second phrase (VOZELLA_FAKE_ASR_QUESTION=1, 3 to 6 s of audio). In the main window the card
+// shows in the AI panel (Live scope) beside the Record page; Answer asks it through the live ask
+// against the fake summary provider (no real CLI, no account) and the answer shows on the Record
+// page; Dismiss puts it away and the same question said again does not bring it back.
 // Screenshots (VOZELLA_SCREENSHOTS=1) go to docs/screenshots/recording.
 
 const outDir = path.resolve(__dirname, '../../../docs/screenshots/recording');
@@ -68,6 +69,15 @@ async function endTake(): Promise<void> {
 
 const card = () => page.getByRole('region', { name: 'Question detected' });
 
+/** The main window shows the detected question in the AI panel; it remembers whether it was open. */
+async function openAiPanel(): Promise<void> {
+  const launcher = page.getByTestId('BtnAiPanelOpen');
+  const composer = page.getByTestId('TxtMeetingChat');
+  await expect(launcher.or(composer).filter({ visible: true })).toBeVisible();
+  if (await launcher.isVisible()) await launcher.click();
+  await expect(page.getByTestId('BadgeChatLive')).toBeVisible();
+}
+
 async function serious(): Promise<{ id: string; impact: string | null }[]> {
   await page.evaluate(axe.source);
   return page.evaluate(async () => {
@@ -83,11 +93,14 @@ async function serious(): Promise<{ id: string; impact: string | null }[]> {
 
 test('a spoken question shows a card; Answer streams the answer and the card goes', async () => {
   await startTake('Question check');
-  await expect(card()).toBeVisible({ timeout: 30_000 });
+  await openAiPanel();
+  await expect(
+    page.getByTestId('BarMeetingChat').getByRole('region', { name: 'Question detected' }),
+  ).toBeVisible({ timeout: 30_000 });
   await expect(card().getByTestId('LiveQuestionBody')).toHaveText(QUESTION);
   // The fake engine never says yes or no: the check fails and the rules result stands.
   await expect(card()).toHaveAttribute('data-confirmed', 'true', { timeout: 15_000 });
-  // One polite region speaks per window: the dock's (the AI panel copy stays silent).
+  // The open AI panel is the one card holder of the main window: one polite region speaks.
   await expect(
     page.getByTestId('LiveQuestionAnnouncement').filter({ hasText: QUESTION }),
   ).toHaveText(`Question detected: ${QUESTION}`);
@@ -109,6 +122,7 @@ test('a spoken question shows a card; Answer streams the answer and the card goe
 
 test('Dismiss hides the card and the same question said again does not bring it back', async () => {
   await startTake('Dismiss check');
+  await openAiPanel();
   await expect(card()).toBeVisible({ timeout: 30_000 });
   await card().getByRole('button', { name: 'Dismiss' }).click();
   await expect(card()).toHaveCount(0);
@@ -126,6 +140,7 @@ test('Dismiss hides the card and the same question said again does not bring it 
 
 test('Ctrl+Enter outside a text box answers the card of a new take', async () => {
   await startTake('Shortcut check');
+  await openAiPanel();
   await expect(card()).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();

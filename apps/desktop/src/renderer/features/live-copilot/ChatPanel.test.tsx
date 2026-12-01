@@ -116,11 +116,11 @@ describe('the answer area', () => {
 
   it('shows the error with its title and the translated catalog key or ready text', () => {
     render(<Panel />);
-    answer({ error: { key: 'LiveCopilot_NeedsSetup', text: '' } });
+    answer({ error: { key: 'RecordPage_LiveAnswerEmpty', text: '' } });
     const notice = screen.getByTestId('InfoLiveCopilotError');
     expect(notice).toHaveAttribute('role', 'alert');
     expect(notice).toHaveTextContent('Could not answer');
-    expect(notice).toHaveTextContent('Open Vozella to finish provider setup.');
+    expect(notice).toHaveTextContent('The answer came back empty.');
     answer({ error: { key: null, text: 'The CLI said no' } });
     expect(screen.getByTestId('InfoLiveCopilotError')).toHaveTextContent('The CLI said no');
   });
@@ -483,18 +483,14 @@ describe('string and control audit', () => {
     'LiveCopilot_StatusRecording',
     'LiveCopilot_StatusPaused',
     'LiveCopilot_StartedMessage',
-    'LiveCopilot_ArmedBadge.AutomationProperties.Name',
     'LiveCopilot_Expand.AutomationProperties.Name',
-    'LiveCopilot_Expand.ToolTipService.ToolTip',
     'LiveCopilot_Collapse.AutomationProperties.Name',
     'LiveCopilot_Collapse.ToolTipService.ToolTip',
     'LiveCopilot_Pause.AutomationProperties.Name',
     'LiveCopilot_Resume.AutomationProperties.Name',
     'LiveCopilot_Stop.AutomationProperties.Name',
-    'LiveCopilot_Stop.ToolTipService.ToolTip',
     'LiveCopilot_OpenApp.AutomationProperties.Name',
     'LiveCopilot_OpenApp.ToolTipService.ToolTip',
-    'LiveCopilot_Empty.Text',
     'LiveCopilot_WebBadge.Text',
     'LiveCopilot_ChipMissed.Content',
     'LiveCopilot_ChipMissed.AutomationProperties.Name',
@@ -507,19 +503,10 @@ describe('string and control audit', () => {
     'LiveCopilot_WebToggle.AutomationProperties.Name',
     'LiveCopilot_WebTooltipOn',
     'LiveCopilot_WebTooltipOff',
-    'LiveCopilot_NeedsSetup',
-    'RecordPage_LiveQuestionNotice.Title',
-    'RecordPage_LiveQuestionNotice.AutomationProperties.Name',
-    'RecordPage_LiveAnswer.Content',
-    'RecordPage_LiveAnswer.AutomationProperties.Name',
-    'RecordPage_LiveAnswerTooltip',
-    'RecordPage_LiveAnswerDismiss.Content',
-    'RecordPage_LiveAnswerDismiss.AutomationProperties.Name',
     'RecordPage_LiveAsk.PlaceholderText',
     'RecordPage_LiveAsk.AutomationProperties.Name',
     'RecordPage_LiveAnswerProgress.AutomationProperties.Name',
     'RecordPage_LiveAnswerError.Title',
-    'RecordPage_LiveAnswerError.AutomationProperties.Name',
     'RecordPage_LiveAnswerEmpty',
     'Status_SetupCancelled',
   ];

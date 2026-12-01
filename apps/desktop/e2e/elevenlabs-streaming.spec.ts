@@ -186,7 +186,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`the Transcription section with ElevenLabs selected has no serious violations in ${theme}, and its model choice is saved`, async () => {
     const { launched, page } = await open({
       transcriptionEngine: 'ElevenLabs',
-      // Saved while Deepgram was the engine: it is neither shown nor sent to ElevenLabs.
+      // A model of a provider that was removed: it is neither shown nor sent to ElevenLabs.
       cloudTranscriptionModelId: 'nova-3',
     });
     try {

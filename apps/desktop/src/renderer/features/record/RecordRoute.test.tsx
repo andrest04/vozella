@@ -600,13 +600,13 @@ describe('RecordRoute accelerator and missing steps', () => {
 });
 
 describe('RecordRoute with a cloud transcription engine', () => {
-  /** Groq is selected for transcription and its key is not saved. */
+  /** ElevenLabs is selected for transcription and its key is not saved. */
   const needsKey: RecordingSetupDto = {
     ...readySetup,
     canRecord: false,
     engine: {
       ...card('RecordingSetup_Engine.Header', false),
-      detail: { key: 'Ui_ApiKeyMissing', args: ['Groq'] },
+      detail: { key: 'Ui_ApiKeyMissing', args: ['ElevenLabs'] },
       reason: 'key-missing',
     },
     idleStatus: { key: 'Status_NeedsSetup', args: [] },
@@ -618,12 +618,14 @@ describe('RecordRoute with a cloud transcription engine', () => {
     await mount();
     const panel = await screen.findByTestId('setup-checklist');
     expect(
-      within(panel).getByText('Add your Groq API key to record. Nothing needs to be downloaded.'),
+      within(panel).getByText(
+        'Add your ElevenLabs API key to record. Nothing needs to be downloaded.',
+      ),
     ).toBeVisible();
     expect(panel).not.toHaveTextContent('Nothing downloads once a recording starts.');
     const [, engine] = within(panel).getAllByTestId('setup-card');
     expect(engine).toHaveTextContent('Transcript');
-    expect(engine).toHaveTextContent('Groq needs your API key. Add it in Settings.');
+    expect(engine).toHaveTextContent('ElevenLabs needs your API key. Add it in Settings.');
     expect(engine).toHaveTextContent('Needs setup');
   });
 
@@ -652,7 +654,7 @@ describe('RecordRoute with a cloud transcription engine', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Record' }));
     const dialog = await screen.findByRole('dialog', { name: 'Set up recording' });
     expect(dialog).toHaveAccessibleDescription(
-      'Add your Groq API key to record. Nothing needs to be downloaded.',
+      'Add your ElevenLabs API key to record. Nothing needs to be downloaded.',
     );
     expect(within(dialog).queryByRole('button', { name: 'Set up' })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add API key' }));
@@ -700,7 +702,11 @@ describe('RecordRoute with a cloud transcription engine', () => {
     const asked = api.named('recording.getSetup').length;
     // The key was saved in Settings (another window, or the pill): no reload, no restart.
     setup = readySetup;
-    api.emit('transcription.statusChanged', { ready: true, liveEnabled: true, engine: 'Groq' });
+    api.emit('transcription.statusChanged', {
+      ready: true,
+      liveEnabled: true,
+      engine: 'ElevenLabs',
+    });
     expect(await screen.findByRole('button', { name: 'Record' })).toBeEnabled();
     expect(api.named('recording.getSetup').length).toBe(asked + 1);
     expect(screen.queryByTestId('setup-checklist')).toBeNull();
@@ -716,20 +722,9 @@ describe('RecordRoute with a cloud transcription engine', () => {
     recordedAtMs: 1,
   };
 
-  it('says captions come a few seconds late on the empty canvas', async () => {
-    installApi({
-      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'Groq' }),
-      'recording.getState': () => ({ ...recordingState, liveText: '' }),
-    });
-    await mount();
-    expect(await screen.findByTestId('canvas-empty')).toHaveTextContent(
-      'Captions appear here a few seconds after people speak.',
-    );
-  });
-
   it('says captions come as people speak with an engine that streams', async () => {
     installApi({
-      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'Deepgram' }),
+      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'ElevenLabs' }),
       'recording.getState': () => ({ ...recordingState, liveText: '' }),
     });
     await mount();
@@ -739,9 +734,9 @@ describe('RecordRoute with a cloud transcription engine', () => {
   });
 
   it('shows why the live captions stopped while the take goes on, and says the audio is kept', async () => {
-    const reason = 'Groq did not accept your API key. Check it in Settings.';
+    const reason = 'ElevenLabs did not accept your API key. Check it in Settings.';
     const api = installApi({
-      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'Groq' }),
+      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'ElevenLabs' }),
       'recording.getState': () => ({ ...recordingState, liveText: '' }),
     });
     await mount();
@@ -1164,12 +1159,14 @@ describe('RecordRoute live ask', () => {
     ...extra,
   });
 
-  it('shows the dock under the transcript and the answer card beside it', async () => {
+  it('has no ask box during a take; an answer asked from the pill or the AI panel shows beside the transcript', async () => {
     installApi({ 'recording.getState': () => ({ ...recording, liveText: '' }) });
     await mount();
-    const box = await screen.findByRole('textbox', { name: 'Type a question' });
-    expect(box).toHaveAttribute('id', 'TxtLiveAsk');
-    expect(box).toHaveAttribute('placeholder', 'Type a question, then press Ctrl+Enter');
+    await screen.findByTestId('recording-session');
+    // The pill and the AI panel are where a question is asked during a call.
+    expect(screen.queryByRole('textbox', { name: 'Type a question' })).toBeNull();
+    expect(screen.queryByTestId('live-ask-dock')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Search the web/ })).toBeNull();
     expect(screen.queryByTestId('answer-card')).toBeNull();
     act(() => {
       applyAnswer(answerOf({ text: 'Because of the budget.', usedWeb: true }));
@@ -1180,7 +1177,7 @@ describe('RecordRoute live ask', () => {
     expect(card).toHaveTextContent('Searched the web');
   });
 
-  it('has no dock outside a recording and no armed question controls', async () => {
+  it('has no ask box outside a recording and no armed question controls', async () => {
     installApi();
     await mount();
     await screen.findByRole('button', { name: 'Record' });

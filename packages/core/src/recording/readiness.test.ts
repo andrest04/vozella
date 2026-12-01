@@ -193,14 +193,15 @@ describe('evaluateSetup (resolver)', () => {
         .transcriptionEngine;
     expect(await engineOf(null)).toBe('Local');
     expect(await engineOf('Nemotron')).toBe('Local');
-    expect(await engineOf('Groq')).toBe('Groq');
-    expect(await engineOf('OpenAi')).toBe('OpenAi');
+    expect(await engineOf('ElevenLabs')).toBe('ElevenLabs');
+    // A cloud provider that was removed transcribes on this PC.
+    expect(await engineOf('Groq')).toBe('Local');
   });
   it('a cloud engine that is not ready blocks Record like a missing local engine', async () => {
     const { readiness } = await evaluateSetup(
       portsFor({
         settings: {
-          transcriptionEngine: 'Groq',
+          transcriptionEngine: 'ElevenLabs',
           selectedSummaryProvider: 'Local',
           selectedSummaryModelId: MODEL,
         },

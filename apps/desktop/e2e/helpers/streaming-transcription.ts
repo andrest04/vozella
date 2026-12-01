@@ -12,14 +12,14 @@ import {
   setMainContentSize,
 } from '../launch';
 
-// What the specs of the streaming cloud engines (Deepgram, ElevenLabs) share. They run on the fake
-// native build: the key store is in memory, the live session is the scripted one whatever engine
+// What the specs of the streaming cloud engine (ElevenLabs) share. They run on the fake native
+// build: the key store is in memory, the live session is the scripted one whatever engine
 // asks for it, and the data root is the temp folder `launchApp` makes.
 
 export type Settings = Record<string, unknown>;
 
 /** A transcription-only provider whose live session streams. */
-export type StreamingKind = 'Deepgram' | 'ElevenLabs';
+export type StreamingKind = 'ElevenLabs';
 
 /** The summary is ready, so the transcription engine is the only thing the Record gate can miss. */
 const seed = (settings: Settings) => (root: string) => {

@@ -7,7 +7,6 @@ import {
   EXPANDED_RADIUS_DIP,
   PANEL_GAP_DIP,
   PANEL_HEIGHT_DIP,
-  PANEL_SLIDE_DIP,
   PANEL_WIDTH_DIP,
   PULSE_SCALE,
   TIMINGS,
@@ -28,7 +27,7 @@ describe('constants', () => {
     expect([EDGE_MARGIN_DIP, PANEL_WIDTH_DIP, PANEL_HEIGHT_DIP, PANEL_GAP_DIP]).toEqual([
       16, 380, 500, 8,
     ]);
-    expect([EXPANDED_RADIUS_DIP, PANEL_SLIDE_DIP, PULSE_SCALE]).toEqual([28, 16, 1.08]);
+    expect([EXPANDED_RADIUS_DIP, PULSE_SCALE]).toEqual([28, 1.08]);
     expect(TIMINGS).toEqual({
       snapMs: 240,
       entranceMs: 300,

@@ -7,14 +7,11 @@ import {
 } from './transcription-provider-table';
 
 /**
- * How a provider takes audio. `openai-audio-transcriptions` is the OpenAI-compatible
- * `POST {baseUrl}/audio/transcriptions`; `deepgram-listen` is Deepgram's `/listen` (a WebSocket
- * while recording, a POST for a finished file); `elevenlabs-scribe` is ElevenLabs Scribe (the
- * realtime WebSocket while recording, `POST {baseUrl}/speech-to-text` for a finished file). A
- * provider with its own API adds a value here and its own adapter.
+ * How a provider takes audio. `elevenlabs-scribe` is ElevenLabs Scribe (the realtime WebSocket
+ * while recording, `POST {baseUrl}/speech-to-text` for a finished file). A provider with its own
+ * API adds a value here and its own adapter.
  */
-export type CloudTranscriptionProtocol =
-  'openai-audio-transcriptions' | 'deepgram-listen' | 'elevenlabs-scribe';
+export type CloudTranscriptionProtocol = 'elevenlabs-scribe';
 
 /**
  * How the text of a live recording arrives: in `pieces` a few seconds after they were said (each
@@ -45,9 +42,6 @@ interface CloudTranscriptionEngineDeclaration {
   readonly keyPageUrl: string;
 }
 
-/** Groq and OpenAI refuse a larger upload to the OpenAI-compatible endpoint (HTTP 413). */
-export const CLOUD_TRANSCRIPTION_MAX_FILE_BYTES = 25 * 1024 * 1024;
-
 /**
  * The providers that can transcribe, in the order the app offers them. A row adds nothing about
  * the name, the endpoint or the key: they come from the row of the same kind in `API_ENGINES` (a
@@ -55,18 +49,7 @@ export const CLOUD_TRANSCRIPTION_MAX_FILE_BYTES = 25 * 1024 * 1024;
  * with one key per kind in the `ApiKeyStore`, never in settings. A new provider is one row here on
  * top of its row in one of those two tables.
  *
- * Models and limits follow each provider's own docs (checked 2026-11-15):
- * console.groq.com/docs/speech-to-text and console.groq.com/docs/rate-limits (developer plan: 20
- * requests per minute and 7,200 audio seconds per hour for both whisper models; at least 10 s
- * billed per request); platform.openai.com/docs/api-reference/audio/createTranscription.
- *
- * Key pages (checked 2026-11-15): console.groq.com/keys is GroqCloud's "API Keys" page, linked
- * from console.groq.com/docs/quickstart; platform.openai.com/api-keys is the "Create an API Key"
- * link of OpenAI's quickstart (developers.openai.com/api/docs/quickstart).
- *
- * Deepgram (checked 2026-11-15): `nova-3` on `/v1/listen`, live and prerecorded. Its docs give no
- * request or audio quota and no minimum billed length, so the limits are null. Keys are created in
- * the console (console.deepgram.com), which opens on the project that holds them.
+ * Models and limits follow each provider's own docs.
  *
  * ElevenLabs (checked 2026-11-26): elevenlabs.io/docs/api-reference/speech-to-text/convert and
  * .../speech-to-text/v-1-speech-to-text-realtime. The setting names the batch model (`scribe_v2`,
@@ -77,42 +60,6 @@ export const CLOUD_TRANSCRIPTION_MAX_FILE_BYTES = 25 * 1024 * 1024;
  * created at elevenlabs.io/app/settings/api-keys.
  */
 export const CLOUD_TRANSCRIPTION_ENGINES = {
-  Groq: {
-    kind: 'Groq',
-    protocol: 'openai-audio-transcriptions',
-    liveText: 'pieces',
-    models: ['whisper-large-v3-turbo', 'whisper-large-v3'],
-    modelNames: {
-      'whisper-large-v3-turbo': 'Whisper Large v3 Turbo',
-      'whisper-large-v3': 'Whisper Large v3',
-    },
-    defaultModel: 'whisper-large-v3-turbo',
-    limits: { requestsPerMinute: 20, audioSecondsPerHour: 7200, minBilledSeconds: 10 },
-    keyPageUrl: 'https://console.groq.com/keys',
-  },
-  OpenAi: {
-    kind: 'OpenAi',
-    protocol: 'openai-audio-transcriptions',
-    liveText: 'pieces',
-    // `whisper-1` is the only OpenAI model documented with word timestamps. OpenAI lists it as
-    // deprecated, with shutdown on 2027-02-26: before that date this row needs its successor (a
-    // missing `words[]` already falls back to segment times). Only the ids listed here are sent.
-    models: ['whisper-1'],
-    modelNames: { 'whisper-1': 'Whisper' },
-    defaultModel: 'whisper-1',
-    limits: { requestsPerMinute: null, audioSecondsPerHour: null, minBilledSeconds: null },
-    keyPageUrl: 'https://platform.openai.com/api-keys',
-  },
-  Deepgram: {
-    kind: 'Deepgram',
-    protocol: 'deepgram-listen',
-    liveText: 'streaming',
-    models: ['nova-3'],
-    modelNames: { 'nova-3': 'Nova-3' },
-    defaultModel: 'nova-3',
-    limits: { requestsPerMinute: null, audioSecondsPerHour: null, minBilledSeconds: null },
-    keyPageUrl: 'https://console.deepgram.com/',
-  },
   ElevenLabs: {
     kind: 'ElevenLabs',
     protocol: 'elevenlabs-scribe',
@@ -196,10 +143,22 @@ export const TRANSCRIPTION_ENGINE_KINDS: readonly TranscriptionEngineKind[] = [
   ...CLOUD_TRANSCRIPTION_KINDS,
 ];
 
-/** The saved transcription engine: an exact cloud kind, else `Local`. */
+/**
+ * Cloud transcription kinds an earlier version offered (owner decision 2026-11-28: ElevenLabs is
+ * the only cloud provider). A settings file that still names one loads as it is and transcribes on
+ * this PC: it never moves to another cloud provider on its own. The saved value and the stored key
+ * are left alone; the next engine the user picks replaces the value.
+ */
+export const REMOVED_CLOUD_TRANSCRIPTION_KINDS = ['Groq', 'OpenAi', 'Deepgram'] as const;
+
+const isRemovedCloudTranscriptionKind = (kind: string | null): boolean =>
+  (REMOVED_CLOUD_TRANSCRIPTION_KINDS as readonly (string | null)[]).includes(kind);
+
+/** The saved transcription engine: an exact cloud kind still offered, else `Local`. */
 export const resolveTranscriptionEngine = (
   settings: Pick<AppSettings, 'transcriptionEngine'>,
 ): TranscriptionEngineKind =>
-  isCloudTranscriptionKind(settings.transcriptionEngine)
+  isCloudTranscriptionKind(settings.transcriptionEngine) &&
+  !isRemovedCloudTranscriptionKind(settings.transcriptionEngine)
     ? settings.transcriptionEngine
     : LOCAL_TRANSCRIPTION_ENGINE;

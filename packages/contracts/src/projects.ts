@@ -222,17 +222,6 @@ export const projectsFilesPick = defineRequest('projects.files.pick', {
   output: fileResults,
 });
 
-/** Paths from a drop; main validates each one again. */
-export const projectsFilesAdd = defineRequest('projects.files.add', {
-  input: z
-    .object({
-      projectId: guidSchema,
-      paths: z.array(z.string().min(1).max(4_096)).min(1).max(PROJECT_FILES_PICK_MAX),
-    })
-    .strict(),
-  output: fileResults,
-});
-
 export const projectsFilesRemove = defineRequest('projects.files.remove', {
   input: z.object({ projectId: guidSchema, fileId: guidSchema }).strict(),
   output: z.object({ removed: z.boolean() }),

@@ -8,14 +8,16 @@ import {
   type SpeechToTextResult,
 } from '@vozella/core';
 import { apiJson, globalFetch } from '../api-providers/api-http';
-import { deepgramSeconds, isJsonObject, secondsToMs } from './deepgram-listen';
 import {
   ELEVENLABS_API_KEY_HEADER,
   elevenLabsFailureFromHttpStatus,
   elevenLabsLanguageCode,
   elevenLabsWords,
+  isJsonObject,
+  secondsToMs,
+  SPEECH_TO_TEXT_TIMEOUT_MS,
+  wireSeconds,
 } from './elevenlabs-scribe';
-import { SPEECH_TO_TEXT_TIMEOUT_MS } from './openai-speech-to-text-client';
 
 export interface ElevenLabsSpeechToTextOptions {
   /** The provider name in errors. */
@@ -85,7 +87,7 @@ export class ElevenLabsSpeechToTextClient implements SpeechToTextClient {
       throw new ApiProviderError(displayName, 'Unknown', 'The answer was not a transcription.');
     }
 
-    const measured = deepgramSeconds(answer.audio_duration_secs);
+    const measured = wireSeconds(answer.audio_duration_secs);
     const words = elevenLabsWords(answer.words);
     const said = typeof answer.text === 'string' ? answer.text.trim() : '';
     // Silence is an answer, not a failure: empty text and no words.

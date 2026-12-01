@@ -502,7 +502,7 @@ describe('rolling digest (T2)', () => {
     expect(t.liveAsk.chatContext()).toMatchObject({ title: 'Algebra', projectId: 'p1' });
   });
 
-  it('the pill and dock ask sees the instructions of the project of the take', async () => {
+  it('the pill ask sees the instructions of the project of the take', async () => {
     const source = new InMemoryProjectContextSource();
     source.set({
       projectId: 'p1',

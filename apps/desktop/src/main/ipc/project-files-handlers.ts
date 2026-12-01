@@ -1,4 +1,4 @@
-import { projectsFilesAdd, projectsFilesPick, projectsFilesRemove } from '@vozella/contracts';
+import { projectsFilesPick, projectsFilesRemove } from '@vozella/contracts';
 import type { Logger } from '@vozella/core';
 import type { LibraryRuntime } from '@vozella/platform';
 import { ProjectFilesController } from '../projects/project-files-controller';
@@ -27,9 +27,6 @@ export function registerProjectFileHandlers(deps: ProjectFileHandlerDeps): void 
     filterName: deps.filterName ?? 'Documents',
   });
   registerRequest(server, projectsFilesPick, ({ projectId }) => controller.pick(projectId));
-  registerRequest(server, projectsFilesAdd, ({ projectId, paths }) =>
-    controller.add(projectId, paths),
-  );
   registerRequest(server, projectsFilesRemove, ({ projectId, fileId }) =>
     controller.remove(projectId, fileId),
   );

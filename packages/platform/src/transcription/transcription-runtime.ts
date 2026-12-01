@@ -17,6 +17,7 @@ import {
   type AudioFrameReader,
   type CloudSpeechEngineProviderDeps,
   type CloudSpeechTimer,
+  type CloudTranscriptionEngine,
   type CloudTranscriptionKind,
   type EngineModelStore,
   type HardwareProfile,
@@ -244,7 +245,9 @@ export class TranscriptionRuntime {
         }
       },
     };
-    switch (CLOUD_TRANSCRIPTION_ENGINES[kind].liveText) {
+    // Read through the row's declared type: a value no row uses today is still handled.
+    const engine: CloudTranscriptionEngine = CLOUD_TRANSCRIPTION_ENGINES[kind];
+    switch (engine.liveText) {
       case 'pieces':
         return new CloudSpeechEngineProvider(uploads);
       case 'streaming':

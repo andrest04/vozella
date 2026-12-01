@@ -12,9 +12,9 @@ import {
 } from './launch';
 
 // Cloud transcription with the user's own API key (BYOK), in the real window on the fake native
-// build: the key store is in memory, the cloud speech client hears a fixed script (one word per
-// half second of audio) and can be made to fail, and the local engine is never on disk. No
-// request leaves the PC and no account is used.
+// build: the key store is in memory, the cloud speech client and the live session hear a fixed
+// script and can be made to fail, and the local engine is never on disk. No request leaves the PC
+// and no account is used. The take itself is in `elevenlabs-streaming.spec.ts`.
 //
 // Screenshots are written only with VOZELLA_SCREENSHOTS=1, to docs/screenshots/cloud-transcription
 // or to VOZELLA_SCREENSHOT_DIR.
@@ -24,7 +24,7 @@ const outDir =
   process.env.VOZELLA_SCREENSHOT_DIR ??
   path.resolve(__dirname, '../../../docs/screenshots/cloud-transcription');
 
-const KEY = 'gsk-e2e-SECRET-0123456789';
+const KEY = 'xi-e2e-SECRET-0123456789';
 
 test.describe.configure({ timeout: 150_000 });
 
@@ -87,24 +87,12 @@ const choice = (page: Page): Locator =>
 const keyField = (page: Page): Locator =>
   section(page).getByLabel('API key', { exact: true }).and(page.locator('input'));
 
-/** Saves the Groq key the way a test that is not about the key field does: through the channel. */
+/** Saves the ElevenLabs key the way a test that is not about the key field does: the channel. */
 const saveKey = (page: Page): Promise<unknown> =>
-  page.evaluate((key) => window.vozella.invoke('settings.setApiKey', { kind: 'Groq', key }), KEY);
-
-/** Every saved meeting Markdown in the data root (the settings folder holds none). */
-function meetings(launched: LaunchedApp): string[] {
-  const walk = (dir: string): string[] =>
-    fs.existsSync(dir)
-      ? fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-          const full = path.join(dir, entry.name);
-          if (entry.isDirectory()) return walk(full);
-          return entry.name.endsWith('.md') ? [full] : [];
-        })
-      : [];
-  return walk(path.join(launched.dataRoot, 'meetings')).map((file) =>
-    fs.readFileSync(file, 'utf8'),
+  page.evaluate(
+    (key) => window.vozella.invoke('transcription.setProviderKey', { kind: 'ElevenLabs', key }),
+    KEY,
   );
-}
 
 /**
  * axe reads an element that is still fading in as hidden, and a hidden label fails its field. The
@@ -147,13 +135,15 @@ test('a cloud engine without its key: Record asks for the key and never opens th
   try {
     await toSettings(page);
     await expect(choice(page).getByRole('radio', { name: /^On this PC/ })).toBeChecked();
-    await choice(page).getByRole('radio', { name: /^Groq/ }).click();
-    await expect(choice(page).getByRole('radio', { name: /^Groq/ })).toBeChecked();
-    await expect.poll(() => settingsFile(launched).transcriptionEngine).toBe('Groq');
+    await choice(page)
+      .getByRole('radio', { name: /^ElevenLabs/ })
+      .click();
+    await expect(choice(page).getByRole('radio', { name: /^ElevenLabs/ })).toBeChecked();
+    await expect.poll(() => settingsFile(launched).transcriptionEngine).toBe('ElevenLabs');
     // Where the choice is made: who gets the audio, and that the key is still missing.
     await expect(
       section(page).getByText(
-        'While Groq is selected, the audio of each meeting is sent to Groq to be turned into text.',
+        'While ElevenLabs is selected, the audio of each meeting is sent to ElevenLabs to be turned into text.',
       ),
     ).toBeVisible();
     await expect(keyField(page)).toHaveAccessibleDescription(
@@ -163,9 +153,11 @@ test('a cloud engine without its key: Record asks for the key and never opens th
     await toRecord(page);
     const gate = page.getByTestId('setup-checklist');
     await expect(
-      gate.getByText('Add your Groq API key to record. Nothing needs to be downloaded.'),
+      gate.getByText('Add your ElevenLabs API key to record. Nothing needs to be downloaded.'),
     ).toBeVisible();
-    await expect(gate.getByText('Groq needs your API key. Add it in Settings.')).toBeVisible();
+    await expect(
+      gate.getByText('ElevenLabs needs your API key. Add it in Settings.'),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Set up to record' })).toHaveCount(0);
     await expect(page.getByTestId('BtnRecord')).toHaveCount(0);
 
@@ -176,62 +168,13 @@ test('a cloud engine without its key: Record asks for the key and never opens th
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const status = await page.evaluate(() => window.vozella.invoke('transcription.getStatus', {}));
     expect(status).toMatchObject({
-      engine: 'Groq',
+      engine: 'ElevenLabs',
       ready: false,
       cloudNotReadyReason: 'key-missing',
       // Nothing was downloaded on the way.
       modelInstalled: false,
       installing: null,
     });
-  } finally {
-    await closeApp(launched, page);
-  }
-});
-
-test('with a key and Groq chosen, a take is transcribed live and saved with that transcript', async () => {
-  const { launched, page } = await open();
-  try {
-    await toSettings(page);
-    await choice(page).getByRole('radio', { name: /^Groq/ }).click();
-    await keyField(page).fill(KEY);
-    await section(page).getByRole('button', { name: 'Save key' }).click();
-    await expect(section(page).getByTestId('TxtApiKeyStatus')).toHaveText('Key saved.');
-    await expect(keyField(page)).toHaveValue('');
-    expect(await page.content()).not.toContain(KEY);
-    expect(JSON.stringify(settingsFile(launched))).not.toContain(KEY);
-    // The live switch follows the saved key without a restart.
-    const live = section(page).getByRole('switch', { name: 'Live transcription during recording' });
-    await expect(live).toBeEnabled();
-    await expect(live).toBeChecked();
-
-    await toRecord(page);
-    // The gate follows too: no setup panel, and Record is there.
-    await expect(page.getByTestId('setup-checklist')).toHaveCount(0);
-    await page.getByRole('textbox', { name: 'Title' }).fill('Cloud take');
-    await page.getByTestId('BtnRecord').click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 30_000 });
-    const pane = page.getByRole('region', { name: 'Live transcript' });
-    await expect(pane).toContainText('Captions appear here a few seconds after people speak.');
-    // The first piece is about 15 s of audio; its text arrives after that.
-    await expect(pane).toContainText('Buenos días a todos', { timeout: 60_000 });
-    await expect(page.getByTestId('live-notice')).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Stop' }).click();
-    await expect
-      .poll(() => meetings(launched).find((text) => text.includes('Cloud take')) ?? '', {
-        timeout: 60_000,
-      })
-      .toContain('Buenos días a todos');
-    // The saved lines carry the provider's punctuation and capitals, not its bare word list.
-    expect(meetings(launched).find((text) => text.includes('Cloud take'))).toMatch(
-      /\[\d{2}:\d{2}\.\d{2}-\d{2}:\d{2}\.\d{2}\] Buenos días a todos y gracias por venir\. Hoy revisamos el presupuesto del trimestre\./,
-    );
-    await restoreMain(launched.app);
-    await expect(page.getByTestId('BtnRecord')).toBeEnabled({ timeout: 60_000 });
-    await expect(page.getByRole('alert')).toHaveCount(0);
-    // The local engine was never installed: the cloud engine did all of it.
-    const status = await page.evaluate(() => window.vozella.invoke('transcription.getStatus', {}));
-    expect(status).toMatchObject({ engine: 'Groq', ready: true, modelInstalled: false });
   } finally {
     await closeApp(launched, page);
   }
@@ -275,49 +218,9 @@ test('the download dialog of the local engine offers the cloud, and lands on the
   }
 });
 
-test('a key the provider refuses: the take says so while it records, and again after Stop', async () => {
-  const { launched, page } = await open(
-    { transcriptionEngine: 'Groq' },
-    { VOZELLA_FAKE_STT_FAIL: 'KeyInvalid' },
-  );
-  try {
-    await saveKey(page);
-    await toRecord(page);
-    await page.getByRole('textbox', { name: 'Title' }).fill('Refused key');
-    await page.getByTestId('BtnRecord').click();
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible({ timeout: 30_000 });
-
-    const notice = page.getByTestId('live-notice');
-    await expect(notice).toBeVisible({ timeout: 60_000 });
-    await expect(notice).toContainText('Live captions stopped');
-    await expect(notice).toContainText(
-      'Fake speech did not accept your API key. Check it in Settings. The recording continues, and you can transcribe it after you stop.',
-    );
-    // Calm: a polite status, not an alert, and the take is still recording.
-    await expect(notice).toHaveAttribute('role', 'status');
-    await expect(page.getByRole('button', { name: 'Stop' })).toBeEnabled();
-    await expect(page.getByTestId('recording-status')).toContainText('Recording...');
-    await restoreMain(launched.app);
-    expect(await serious(page)).toEqual([]);
-
-    await page.getByRole('button', { name: 'Stop' }).click();
-    await restoreMain(launched.app);
-    await expect(
-      page.getByText(
-        /The meeting keeps its audio, so you can retranscribe it\. Transcription failed: Fake speech did not accept your API key/,
-      ),
-    ).toBeVisible({ timeout: 60_000 });
-    await expect(notice).toHaveCount(0);
-    // The audio is kept and the meeting is saved, with no transcript yet.
-    expect(meetings(launched).some((text) => text.includes('Refused key'))).toBe(true);
-  } finally {
-    await closeApp(launched, page);
-  }
-});
-
 for (const theme of ['light', 'dark'] as const) {
-  test(`the Transcription section in cloud mode has no serious violations in ${theme}`, async () => {
-    const { launched, page } = await open({ transcriptionEngine: 'Groq' });
+  test(`the engine choice has no serious violations in ${theme}, and works from the keyboard`, async () => {
+    const { launched, page } = await open({ transcriptionEngine: 'ElevenLabs' });
     try {
       await page.evaluate((value) => {
         window.localStorage.setItem('vozella.theme', value);
@@ -325,37 +228,24 @@ for (const theme of ['light', 'dark'] as const) {
       await page.reload();
       await expect(page.getByRole('navigation')).toBeVisible();
       await toSettings(page);
-      // Without the key: the notice, the key field and the open guide.
-      const guide = section(page).getByRole('button', { name: 'How to get your Groq API key' });
-      await expect(guide).toHaveAttribute('aria-expanded', 'true');
-      await expect(
-        section(page).getByRole('link', { name: /Open the Groq API keys page/ }),
-      ).toHaveAttribute('href', 'https://console.groq.com/keys');
+      const elevenLabs = choice(page).getByRole('radio', { name: /^ElevenLabs/ });
+      const local = choice(page).getByRole('radio', { name: /^On this PC/ });
+      await expect(elevenLabs).toBeChecked();
       await section(page).scrollIntoViewIfNeeded();
       expect(await serious(page)).toEqual([]);
 
-      // The whole choice works from the keyboard: arrows move the selection inside the group.
-      await choice(page).getByRole('radio', { name: /^Groq/ }).focus();
+      // Arrows move the selection inside the group, and each move is saved. ElevenLabs is the
+      // last choice, so the next one wraps round to this PC.
+      await elevenLabs.focus();
       await page.keyboard.press('ArrowDown');
-      await expect(choice(page).getByRole('radio', { name: /^OpenAI/ })).toBeChecked();
-      await expect.poll(() => settingsFile(launched).transcriptionEngine).toBe('OpenAi');
+      await expect(local).toBeChecked();
+      await expect(local).toBeFocused();
+      await expect.poll(() => settingsFile(launched).transcriptionEngine ?? null).toBeNull();
+      await expect(section(page).getByTestId('cloud-engine-setup')).toHaveCount(0);
       await page.keyboard.press('ArrowUp');
-      await expect(choice(page).getByRole('radio', { name: /^Groq/ })).toBeChecked();
-      await expect.poll(() => settingsFile(launched).transcriptionEngine).toBe('Groq');
-
-      // With the key: saved, the guide folded, the model picker, labels disabled with the reason.
-      await keyField(page).fill(KEY);
-      await keyField(page).press('Enter');
-      await expect(section(page).getByTestId('TxtApiKeyStatus')).toHaveText('Key saved.');
-      await expect(guide).toHaveAttribute('aria-expanded', 'false');
-      await expect(section(page).getByRole('combobox', { name: 'Transcription model' })).toHaveText(
-        /Whisper Large v3 Turbo/,
-      );
-      const labels = section(page).getByRole('switch', { name: 'Speaker labels' });
-      await expect(labels).toBeDisabled();
-      await expect(labels).toHaveAccessibleDescription(
-        'Not available with Groq in this version. Your choice is kept for when you transcribe on this PC.',
-      );
+      await expect(elevenLabs).toBeChecked();
+      await expect.poll(() => settingsFile(launched).transcriptionEngine).toBe('ElevenLabs');
+      await expect(section(page).getByTestId('cloud-engine-setup')).toBeVisible();
       expect(await serious(page)).toEqual([]);
     } finally {
       await closeApp(launched, page);
@@ -386,7 +276,9 @@ test.describe('screenshots', () => {
         await expect(section(page).getByRole('radiogroup')).toBeVisible();
         await shot(page, `section-local-${locale}.png`, section(page));
 
-        await section(page).getByRole('radio', { name: /^Groq/ }).click();
+        await section(page)
+          .getByRole('radio', { name: /^ElevenLabs/ })
+          .click();
         await expect(section(page).getByTestId('cloud-engine-setup')).toBeVisible();
         await shot(page, `section-cloud-key-missing-${locale}.png`, section(page));
 
@@ -423,8 +315,8 @@ test.describe('screenshots', () => {
     }
 
     const second = await open(
-      { transcriptionEngine: 'Groq' },
-      { VOZELLA_FAKE_STT_FAIL: 'QuotaExceeded' },
+      { transcriptionEngine: 'ElevenLabs' },
+      { VOZELLA_FAKE_STREAM_FAIL: 'QuotaExceeded' },
     );
     try {
       await saveKey(second.page);

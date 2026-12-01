@@ -43,10 +43,6 @@ interface TranscriptionProviderDeclaration {
  * A new transcription-only provider is one row here plus its row in `CLOUD_TRANSCRIPTION_ENGINES`.
  * What it still needs by hand is listed in `api-provider-edit-points.test.tsx` (apps/desktop).
  *
- * Deepgram (docs checked 2026-11-15): developers.deepgram.com/reference/management-api/projects/list
- * is the key check (`GET /v1/projects`, 401 for a key it does not know); the `Token` scheme is in
- * developers.deepgram.com/docs/authenticating.
- *
  * ElevenLabs (docs checked 2026-11-26): the key goes bare in `xi-api-key`
  * (elevenlabs.io/docs/api-reference/authentication). The key check asks for a single-use token of
  * the realtime transcription (`POST /v1/single-use-token/realtime_scribe`,
@@ -57,14 +53,6 @@ interface TranscriptionProviderDeclaration {
  * `GET /v1/models` was the alternative; nothing says it needs the speech-to-text scope.
  */
 export const TRANSCRIPTION_PROVIDERS = {
-  Deepgram: {
-    kind: 'Deepgram',
-    displayName: 'Deepgram',
-    nameKey: 'Ui_DeepgramName',
-    defaultBaseUrl: 'https://api.deepgram.com/v1',
-    resolveBaseUrl: () => 'https://api.deepgram.com/v1',
-    keyCheck: { method: 'GET', path: '/projects', header: 'authorization', authScheme: 'Token' },
-  },
   ElevenLabs: {
     kind: 'ElevenLabs',
     displayName: 'ElevenLabs',

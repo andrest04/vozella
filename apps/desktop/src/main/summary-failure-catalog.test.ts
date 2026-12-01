@@ -50,7 +50,6 @@ describe('summary failure and model label keys', () => {
       'ModelQualityVeryGood',
       'ModelQualityExcellent',
       'ModelUseCaseModestPcs',
-      'ModelUseCaseRecommendedDefault',
       'ModelUseCasePc16GbOrGpu',
       'ModelUseCaseGpuOnly',
     ]) {

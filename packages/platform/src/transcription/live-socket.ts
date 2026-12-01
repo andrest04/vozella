@@ -34,8 +34,8 @@ type HeaderSocketConstructor = new (
 
 /**
  * The runtime's global `WebSocket` (Node 24, Electron's main process). Unlike a browser's it takes
- * request headers, which is how the key is sent; observed against Deepgram on 2026-11-15, so no
- * `ws` dependency is needed.
+ * request headers, which is how the key is sent (observed on 2026-11-15), so no `ws` dependency is
+ * needed.
  */
 export const globalLiveSocket: LiveSocketFactory = (url, headers) => {
   const Socket = (globalThis as unknown as { readonly WebSocket: HeaderSocketConstructor })

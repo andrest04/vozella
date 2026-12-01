@@ -4,7 +4,6 @@ import {
   MEETING_GEOMETRY,
   STREAMING_GEOMETRY,
   rightContextFrames,
-  SUPPORTED_RIGHT_CONTEXT_FRAMES,
   type AsrResult,
 } from './asr-types';
 import { AsrBackendStatus, droppedPercent } from './backend-status';
@@ -53,7 +52,7 @@ describe('latency profiles and geometry', () => {
   });
   it('RightContextFrames_EveryProfileIsAModelSupportedValue', () => {
     for (const profile of ['live', 'offline'] as const) {
-      expect(SUPPORTED_RIGHT_CONTEXT_FRAMES).toContain(rightContextFrames(profile));
+      expect([0, 1, 3, 6, 13]).toContain(rightContextFrames(profile));
     }
   });
   it('MeetingGeometry_MatchesHuggingFaceVeryHighLatencyFrames', () => {
