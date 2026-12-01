@@ -137,6 +137,7 @@ import { createMainWindow } from './windows/main-window';
 import { electronLoginItem } from './open-at-login/electron-login-item';
 import { isHiddenLaunch, OpenAtLogin, showMainWindowOnReady } from './open-at-login/open-at-login';
 import { loadWindowPlacement, trackWindowState } from './windows/window-state';
+import { createDictationOverlayWindow } from './windows/dictation-overlay-window';
 import { createMeetingPromptWindow } from './windows/meeting-prompt-window';
 import {
   titleBarOverlayFor,
@@ -894,6 +895,11 @@ function main(): void {
         logger: logger.child('dictation'),
         server: ipcServer,
         stopOnExit,
+        // A non-focusable capsule at the bottom of the screen while a dictation runs.
+        overlay: createDictationOverlayWindow(
+          (webContentsId) => windowIds.add(webContentsId),
+          devServerUrl ? new URL('/dictation-overlay.html', devServerUrl).toString() : undefined,
+        ),
       });
 
       // Recording: the service owns a take from Record to the saved summary.

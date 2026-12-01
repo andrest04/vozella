@@ -16,6 +16,25 @@ import type { CaptureListener } from '../workers/audio-worker-host';
 import { changesDictation, composeDictation } from './compose-dictation';
 import type { DictationAudioHost } from './dictation-audio';
 
+/** The overlay window: only whether it is on screen. */
+class FakeOverlayWindow {
+  visible = false;
+  disposed = false;
+  show(): void {
+    this.visible = true;
+  }
+  hide(): void {
+    this.visible = false;
+  }
+  isVisible(): boolean {
+    return this.visible;
+  }
+  dispose(): void {
+    this.disposed = true;
+    this.visible = false;
+  }
+}
+
 const logger = (): Logger => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() });
 const SHORTCUT = 'CommandOrControl+Shift+Space';
 
@@ -88,6 +107,7 @@ async function compose() {
   const injector = new FakeTextInjector();
   const transcribed: string[] = [];
   const clipsDirectory = path.join(root, 'Dictation');
+  const overlay = new FakeOverlayWindow();
   const dictation = composeDictation({
     audio: host,
     transcription: { dictationSpeech: () => speech(transcribed) },
@@ -99,6 +119,7 @@ async function compose() {
     logger: log,
     server: { ipc, isTrusted: () => true, logger: log },
     stopOnExit: (stop) => stops.push(stop),
+    overlay,
   });
   await vi.waitFor(() => {
     expect(held.has(SHORTCUT)).toBe(true);
@@ -108,7 +129,18 @@ async function compose() {
     if (!callback) throw new Error(`${accelerator} is not held`);
     callback();
   };
-  return { dictation, handlers, stops, held, press, host, injector, transcribed, clipsDirectory };
+  return {
+    dictation,
+    handlers,
+    stops,
+    held,
+    press,
+    host,
+    injector,
+    transcribed,
+    clipsDirectory,
+    overlay,
+  };
 }
 
 describe('composeDictation', () => {
@@ -141,6 +173,22 @@ describe('composeDictation', () => {
     // The clip waited under the data root and is gone.
     expect(path.dirname(t.transcribed[0] ?? '')).toBe(t.clipsDirectory);
     expect(await readdir(t.clipsDirectory)).toEqual([]);
+  });
+
+  it('shows the overlay while a dictation runs and closes it on quit', async () => {
+    const t = await compose();
+    expect(t.overlay.visible).toBe(false);
+    t.press(SHORTCUT);
+    await vi.waitFor(() => {
+      expect(t.dictation.status().state.status).toBe('listening');
+    });
+    expect(t.overlay.visible).toBe(true);
+    t.press('Escape');
+    await vi.waitFor(() => {
+      expect(t.overlay.visible).toBe(false);
+    });
+    for (const stop of t.stops) stop();
+    expect(t.overlay.disposed).toBe(true);
   });
 
   it('sweeps clips an earlier run left behind', async () => {

@@ -12,6 +12,7 @@ import { registerDictationHandlers } from '../ipc/dictation-handlers';
 import type { TranscriptionController } from '../transcription/transcription-controller';
 import { createDictationCapture, type DictationAudioHost } from './dictation-audio';
 import { DictationClipFolder } from './dictation-clip-files';
+import { DictationOverlay, type DictationOverlayWindowPort } from './dictation-overlay';
 import { DictationShortcuts, type ShortcutRegistry } from './dictation-shortcuts';
 
 export interface ComposeDictationDeps {
@@ -30,6 +31,8 @@ export interface ComposeDictationDeps {
   readonly logger: Logger;
   readonly server: IpcServerDeps;
   readonly stopOnExit: (stop: () => void) => void;
+  /** The overlay window (`DictationOverlayWindow`); made on the first dictation. */
+  readonly overlay?: DictationOverlayWindowPort;
 }
 
 const systemDictationTimers: DictationTimers = {
@@ -70,6 +73,11 @@ export function composeDictation(deps: ComposeDictationDeps): DictationShortcuts
       logger.warn('dictation failed', { error: messageOf(error) });
     },
   });
+  // The overlay follows every state at once; the broadcast its page draws is throttled.
+  const overlay = deps.overlay
+    ? new DictationOverlay({ window: deps.overlay, timers: systemDictationTimers })
+    : null;
+  const offOverlay = overlay ? session.onState((state) => overlay.onState(state)) : null;
   const dictation = new DictationShortcuts({
     session,
     settings: deps.settings,
@@ -80,6 +88,8 @@ export function composeDictation(deps: ComposeDictationDeps): DictationShortcuts
   registerDictationHandlers({ server: deps.server, dictation });
   refreshDictationSettings(dictation, logger);
   deps.stopOnExit(() => {
+    offOverlay?.();
+    overlay?.dispose();
     void dictation.dispose();
   });
   return dictation;
