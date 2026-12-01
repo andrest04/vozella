@@ -39,13 +39,19 @@ export class FakeAudioCapture implements AudioCapturePort {
     this.stopCallbacks.push({ source, onStopped });
     const toneHz = this.options.toneHz ?? 440;
     let frames = 0;
+    const startedAt = Date.now();
+    // A 20 ms timer fires late (about every 31 ms on Windows), so each tick delivers every frame
+    // due by now: the fake audio keeps pace with the clock, the way a real device's does.
     const timer = setInterval(() => {
-      onFrame({
-        pcm: tonePcm(toneHz, frames),
-        tsMs: frames * FRAME_MS,
-        synthesized: toneHz === 0,
-      });
-      frames += 1;
+      const due = Math.floor((Date.now() - startedAt) / FRAME_MS);
+      while (frames < due) {
+        onFrame({
+          pcm: tonePcm(toneHz, frames),
+          tsMs: frames * FRAME_MS,
+          synthesized: toneHz === 0,
+        });
+        frames += 1;
+      }
     }, FRAME_MS);
     let stopped = false;
     const endAfter = this.options.endWithErrorAfterMs;

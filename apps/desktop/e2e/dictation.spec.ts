@@ -18,8 +18,10 @@ import {
 // Presses go through `dictation.toggle`, the same path as the shortcut.
 //
 // The fake speech engine commits one phrase per 3 s of audio, cycling through its script, and
-// the fake capture plays a tone loud enough to count as speech. A microphone clip is transcribed
-// only at the stop, so those scenarios listen a little over 3 s before pressing again.
+// the fake capture plays a tone loud enough to count as speech. The fake capture keeps pace with
+// the clock (a late timer tick delivers every frame due), so listening a little over 3 s is a
+// little over 3 s of audio. A microphone clip is transcribed only at the stop, so those scenarios
+// listen a little over 3 s before pressing again.
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 test.skip(packaged, NO_TEST_HOOKS);
