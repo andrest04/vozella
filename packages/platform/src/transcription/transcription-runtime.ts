@@ -135,10 +135,13 @@ const systemWarmTimers: WarmTimers = {
   },
 };
 
-/** The recognizer profile of each dictation mode: a clip is transcribed whole, a stream live. */
+/**
+ * The recognizer profile of each dictation mode: a clip is transcribed whole, a stream live with
+ * the low-latency dictation profile (its words are typed as they are spoken).
+ */
 const DICTATION_PROFILES: Readonly<Record<DictationMode, CreateRecognizerOptions>> = {
   clip: { enableDiarization: false, geometry: MEETING_GEOMETRY, latency: 'offline' },
-  stream: { enableDiarization: false, geometry: STREAMING_GEOMETRY, latency: 'live' },
+  stream: { enableDiarization: false, geometry: STREAMING_GEOMETRY, latency: 'dictation' },
 };
 
 /** A live pass on a cloud engine ended early: which engine, and the failure the provider gave. */
@@ -256,6 +259,7 @@ export class TranscriptionRuntime {
     });
     this.dictationLive = new LiveTranscriptionService({
       factory: dictationSelected,
+      latency: 'dictation',
       onError: (error) => {
         options.logger.warn('dictation transcription error', { error: String(error) });
       },

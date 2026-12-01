@@ -1,6 +1,6 @@
 import { CancelSource, type CancelSignal } from '../cancel';
 import { StreamingTranscriptAccumulator } from './accumulator';
-import type { AsrRecognizer, AsrStream } from './asr-types';
+import type { AsrLatencyProfile, AsrRecognizer, AsrStream } from './asr-types';
 import { STREAMING_GEOMETRY } from './asr-types';
 import type { AsrBackendStatus } from './backend-status';
 import type { RecognizerSource } from './recognizer-factory';
@@ -32,6 +32,8 @@ export interface LiveServiceDeps {
    * engine that drains at Stop (a cloud engine) is given a deadline; without this there is none.
    */
   readonly stopWait?: (ms: number, cancel: CancelSignal) => Promise<void>;
+  /** The latency profile of its recognizers: `live` (the default) or `dictation`. */
+  readonly latency?: Exclude<AsrLatencyProfile, 'offline'>;
 }
 
 /** Frames waiting for the engine. The capture side never waits. */
@@ -113,7 +115,7 @@ export class LiveTranscriptionService {
       const created = await this.deps.factory.create({
         enableDiarization: options.speakerDiarization,
         geometry: STREAMING_GEOMETRY,
-        latency: 'live',
+        latency: this.deps.latency ?? 'live',
       });
       let stream: AsrStream;
       try {

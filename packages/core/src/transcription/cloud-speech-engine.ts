@@ -10,6 +10,7 @@ import type {
   RecognizerSettings,
   StreamOptions,
 } from './asr-types';
+import { isLiveProfile } from './asr-types';
 import { TranscriptionCancelledError } from './ports';
 import type { SpeechToTextClient, SpeechToTextResult } from './speech-to-text';
 
@@ -276,7 +277,7 @@ class CloudSpeechStream implements AsrStream {
     private readonly language: string,
     cancel: CancelSignal | undefined,
   ) {
-    this.live = latency === 'live';
+    this.live = isLiveProfile(latency);
     this.targetMs = this.live ? CLOUD_LIVE_CHUNK_TARGET_MS : CLOUD_OFFLINE_CHUNK_TARGET_MS;
     this.pacer = deps.pacer ?? new CloudRequestPacer();
     this.cancel.onCancel(() => {

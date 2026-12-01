@@ -14,6 +14,7 @@ import type {
   RecognizerSource,
   SessionRecognizer,
 } from './recognizer-factory';
+import { isLiveProfile } from './asr-types';
 import type { SpeechToTextClient } from './speech-to-text';
 import type { StreamingSpeechProvider } from './streaming-speech';
 import { StreamingSpeechEngine } from './streaming-speech-engine';
@@ -126,7 +127,7 @@ export class StreamingSpeechEngineProvider implements SpeechEngineProvider {
   }
 
   async create(options: CreateRecognizerOptions = {}): Promise<SessionRecognizer> {
-    if ((options.latency ?? 'live') !== 'live') return this.uploads.create(options);
+    if (!isLiveProfile(options.latency ?? 'live')) return this.uploads.create(options);
     const provider = this.deps.streaming();
     if (provider === null) return this.uploads.create(options);
     const { streamingTimer, onLost } = this.deps;

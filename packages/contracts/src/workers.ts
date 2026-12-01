@@ -147,7 +147,7 @@ export const asrRecognizerSettingsSchema = z.object({
   gpu: z.number().int(),
   diarizationModelPath: z.string().nullable(),
   geometry: asrGeometrySchema,
-  latency: z.enum(['live', 'offline']),
+  latency: z.enum(['live', 'offline', 'dictation']),
 });
 
 export const asrStreamOptionsSchema = z.object({

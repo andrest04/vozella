@@ -548,6 +548,20 @@ describe('TranscriptionRuntime: dictation', () => {
     await runtime.live.stop();
   });
 
+  it('a live dictation uses the low-latency profile it warmed, and the recording keeps its own', async () => {
+    const { runtime, engine } = setup({ cloud: false });
+    await runtime.warmDictation('stream');
+    const options = { language: 'es', recordedAtMs: null, speakerDiarization: false };
+    await runtime.dictationLive.start(options);
+    await runtime.dictationLive.stop();
+    await runtime.live.start(options);
+    await runtime.live.stop();
+    expect(engine.recognizers.map((recognizer) => recognizer.settings.latency)).toEqual([
+      'dictation',
+      'live',
+    ]);
+  });
+
   it('warms the local engine once and the clip pass after it reuses the loaded recognizer', async () => {
     const { runtime, engine } = setup({ cloud: false });
     await runtime.warmDictation('clip');
