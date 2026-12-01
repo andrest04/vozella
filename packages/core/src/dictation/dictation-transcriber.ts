@@ -8,8 +8,16 @@ import {
 } from '../transcription/committed-line';
 import type { DictationClip } from './dictation-capture';
 
-/** A microphone dictation is one clip transcribed at stop; the others stream finished lines. */
+/** A clip is transcribed whole at the stop; a stream is heard live, word by word. */
 export type DictationMode = 'clip' | 'stream';
+
+/** One update of the dictation live session, as the live pass writes it. */
+export interface DictationLiveUpdate {
+  /** Finals only: stamped lines that never change once written. */
+  readonly committedText: string;
+  /** The words after the committed lines, rewritten as the engine hears more; '' when none. */
+  readonly interimText: string;
+}
 
 /**
  * Port: the speech engine selected in Settings, through dictation's own sessions. They never
@@ -26,10 +34,24 @@ export interface DictationSpeech {
   startLive(): Promise<void>;
   /** One capture frame, PCM16 16 kHz mono. */
   pushLive(pcm: Uint8Array): void;
-  /** Ends the session; the last lines arrive through `onLiveCommitted` before it resolves. */
+  /** Ends the session and returns its committed text, the last interim committed with it. */
   stopLive(): Promise<string>;
-  /** The committed text of the live session as it grows. Returns the unsubscribe. */
-  onLiveCommitted(listener: (committedText: string) => void): () => void;
+  /** Every change of the live session: committed lines and interim. Returns the unsubscribe. */
+  onLiveUpdate(listener: (update: DictationLiveUpdate) => void): () => void;
+}
+
+/** What a stream hands over while it is heard. */
+export interface DictationStreamListener {
+  /**
+   * A finished utterance, once, as soon as the session commits it. It ends the utterance: the
+   * interim words it was heard as are replaced by it, not withdrawn on their own.
+   */
+  onLine(text: string): void;
+  /**
+   * The utterance still being heard, as it is now: plain words that the engine may still revise.
+   * Handed over when it changes; '' when the engine took the words back.
+   */
+  onInterim(text: string): void;
 }
 
 /** Port: where a clip waits for the engine. The adapter keeps it under the app data root. */
@@ -79,6 +101,16 @@ export function dictatedText(committed: string): string {
       .replace(/[\s\u0000-\u001f\u007f]+/g, ' ')
       .trim()
   );
+}
+
+/**
+ * The interim part of a live text: what follows the committed lines. The live pass shows the
+ * committed lines first, then the interim on the next line.
+ */
+export function uncommittedText(displayText: string, committedText: string): string {
+  if (committedText === '') return displayText;
+  if (!displayText.startsWith(committedText)) return '';
+  return displayText.slice(committedText.length).replace(/^(?:\r\n|\n|\r)+/, '');
 }
 
 function hasSpeech(pcm: Uint8Array): boolean {
@@ -135,24 +167,35 @@ export class DictationTranscriber {
   }
 
   /**
-   * A streamed source: each finished line is handed to `onLine` once, as soon as the session
-   * commits it. Committed text only grows, so new lines are the ones past the count handed over.
+   * A live dictation. Committed text only grows, so the lines past the count handed over are a
+   * finished utterance: handed to `onLine` once, the lines of one update as one utterance. The
+   * interim after them is the utterance being heard, handed to `onInterim` as plain words each
+   * time it changes. A commit comes before the interim of the same update, which belongs to the
+   * next utterance.
    */
-  async startStream(onLine: (text: string) => void): Promise<DictationStream> {
+  async startStream(listener: DictationStreamListener): Promise<DictationStream> {
     const { speech } = this.deps;
     let seen = 0;
     let open = true;
-    const handOver = (committed: string): void => {
+    let interim = '';
+    const handOver = (update: DictationLiveUpdate): void => {
       if (!open) return;
-      const lines = splitCommittedLines(committed);
+      const lines = splitCommittedLines(update.committedText);
       const fresh = lines.slice(Math.min(seen, lines.length));
       seen = Math.max(seen, lines.length);
-      for (const line of fresh) {
-        const text = dictatedText(line);
-        if (text !== '') onLine(text);
+      const line = dictatedText(fresh.join('\n'));
+      if (line !== '') {
+        // The words heard so far became this line: the next interim starts a new utterance.
+        interim = '';
+        listener.onLine(line);
+      }
+      const next = dictatedText(update.interimText);
+      if (next !== interim) {
+        interim = next;
+        listener.onInterim(next);
       }
     };
-    const unsubscribe = speech.onLiveCommitted(handOver);
+    const unsubscribe = speech.onLiveUpdate(handOver);
     try {
       await speech.startLive();
     } catch (error) {
@@ -165,7 +208,7 @@ export class DictationTranscriber {
         if (!keep) open = false;
         try {
           // The stop commits what was still an interim and returns it without an update.
-          handOver(await speech.stopLive());
+          handOver({ committedText: await speech.stopLive(), interimText: '' });
         } finally {
           open = false;
           unsubscribe();

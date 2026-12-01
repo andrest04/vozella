@@ -12,7 +12,10 @@ import {
   type StreamingSpeechProvider,
 } from '@vozella/core';
 import { verifyTranscriptionProviderKey } from '../api-keys/transcription-provider-keys';
-import { ElevenLabsLiveSpeechProvider } from './elevenlabs-live-speech-provider';
+import {
+  ELEVENLABS_DICTATION_PAUSE_MS,
+  ElevenLabsLiveSpeechProvider,
+} from './elevenlabs-live-speech-provider';
 import { elevenLabsLiveModel } from './elevenlabs-scribe';
 import { ElevenLabsSpeechToTextClient } from './elevenlabs-speech-to-text-client';
 import type { LiveKeyCheckRequest } from './live-key-check';
@@ -102,6 +105,14 @@ function liveKeyCheck(
     });
 }
 
+export interface StreamingSpeechChoice extends CloudSpeechToTextChoice {
+  /**
+   * A dictation's session: its words become final at each short pause, since they are typed as
+   * they are heard. Left out, the session commits the way a meeting's live pass needs.
+   */
+  readonly dictation?: boolean;
+}
+
 /**
  * The `StreamingSpeechProvider` of a cloud transcription engine, for the live pass, or null when
  * its protocol has no streaming form (its live text arrives in pieces through the client above).
@@ -110,7 +121,7 @@ function liveKeyCheck(
  */
 export function createStreamingSpeechProvider(
   deps: StreamingSpeechDeps,
-  choice: CloudSpeechToTextChoice,
+  choice: StreamingSpeechChoice,
 ): StreamingSpeechProvider | null {
   const { kind } = choice;
   const live = () => ({
@@ -127,5 +138,6 @@ export function createStreamingSpeechProvider(
     ...live(),
     // The setting names the batch model; the stream uses its realtime pair.
     model: elevenLabsLiveModel(resolveCloudTranscriptionModel(kind, choice.model)),
+    ...(choice.dictation === true ? { pauseCommitMs: ELEVENLABS_DICTATION_PAUSE_MS } : {}),
   });
 }

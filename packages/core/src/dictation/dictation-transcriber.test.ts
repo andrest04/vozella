@@ -6,9 +6,12 @@ import {
   DICTATION_MIN_CLIP_MS,
   DictationTranscriber,
   dictatedText,
+  uncommittedText,
   type DictationClipFiles,
+  type DictationLiveUpdate,
   type DictationMode,
   type DictationSpeech,
+  type DictationStreamListener,
 } from './dictation-transcriber';
 
 /** 16 kHz mono PCM16 of `ms` milliseconds at a constant amplitude (0 is silence). */
@@ -57,7 +60,7 @@ class FakeSpeech implements DictationSpeech {
   liveStartError: Error | null = null;
   finalCommitted = '';
   seenCancel: CancelSignal | null = null;
-  private readonly listeners = new Set<(committed: string) => void>();
+  private readonly listeners = new Set<(update: DictationLiveUpdate) => void>();
 
   isReady(): Promise<boolean> {
     return Promise.resolve(this.ready);
@@ -86,13 +89,31 @@ class FakeSpeech implements DictationSpeech {
     if (this.stopEmits) this.commit(this.finalCommitted);
     return Promise.resolve(this.finalCommitted);
   }
-  onLiveCommitted(listener: (committed: string) => void): () => void {
+  onLiveUpdate(listener: (update: DictationLiveUpdate) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
-  commit(committed: string): void {
-    for (const listener of [...this.listeners]) listener(committed);
+  /** An update of the session: its committed lines and the interim after them. */
+  update(committedText: string, interimText = ''): void {
+    for (const listener of [...this.listeners]) listener({ committedText, interimText });
   }
+  commit(committed: string): void {
+    this.update(committed);
+  }
+}
+
+/** What a stream hands over, in order: `line:` for a finished utterance, `interim:` otherwise. */
+function recorder() {
+  const heard: string[] = [];
+  const lines: string[] = [];
+  const listener: DictationStreamListener = {
+    onLine: (text) => {
+      heard.push(`line:${text}`);
+      lines.push(text);
+    },
+    onInterim: (text) => heard.push(`interim:${text}`),
+  };
+  return { heard, lines, listener };
 }
 
 function setup() {
@@ -181,11 +202,21 @@ describe('DictationTranscriber: a clip (microphone)', () => {
   });
 });
 
-describe('DictationTranscriber: a stream (all computer audio, one app)', () => {
-  it('hands each new finished line over once, without stamps', async () => {
+describe('uncommittedText', () => {
+  it('is the part of the live text after the committed lines', () => {
+    expect(uncommittedText('[00:00.00-00:01.00] uno\ndos tr', '[00:00.00-00:01.00] uno')).toBe(
+      'dos tr',
+    );
+    expect(uncommittedText('hola', '')).toBe('hola');
+    expect(uncommittedText('[00:00.00-00:01.00] uno', '[00:00.00-00:01.00] uno')).toBe('');
+  });
+});
+
+describe('DictationTranscriber: a stream', () => {
+  it('hands each finished utterance over once, without stamps', async () => {
     const { speech, transcriber } = setup();
-    const lines: string[] = [];
-    const stream = await transcriber.startStream((text) => lines.push(text));
+    const { lines, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
     speech.commit('[00:00.00-00:01.00] uno');
     speech.commit('[00:00.00-00:01.00] uno');
     speech.commit('[00:00.00-00:01.00] uno\n[00:01.00-00:02.00] dos');
@@ -193,9 +224,55 @@ describe('DictationTranscriber: a stream (all computer audio, one app)', () => {
     await stream.finish();
   });
 
+  it('lines committed together are one utterance', async () => {
+    const { speech, transcriber } = setup();
+    const { lines, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
+    speech.commit('[00:00.00-00:01.00] uno\n[00:01.00-00:02.00] dos');
+    expect(lines).toEqual(['uno dos']);
+    await stream.finish();
+  });
+
+  it('hands over the words of the utterance being heard as plain text, once per change', async () => {
+    const { speech, transcriber } = setup();
+    const { heard, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
+    speech.update('', 'buenos');
+    speech.update('', '[00:00.00-00:00.80] [ Speaker-1 ] buenos días');
+    speech.update('', '[00:00.00-00:00.80] [ Speaker-1 ] buenos días');
+    expect(heard).toEqual(['interim:buenos', 'interim:buenos días']);
+    await stream.finish();
+  });
+
+  it('a commit ends the utterance: its line comes first, then the words of the next one', async () => {
+    const { speech, transcriber } = setup();
+    const { heard, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
+    speech.update('', 'buenos días a');
+    speech.update('[00:00.00-00:01.00] Buenos días a todos.', 'hoy');
+    speech.update('[00:00.00-00:01.00] Buenos días a todos.', 'hoy revisamos');
+    expect(heard).toEqual([
+      'interim:buenos días a',
+      'line:Buenos días a todos.',
+      'interim:hoy',
+      'interim:hoy revisamos',
+    ]);
+    await stream.finish();
+  });
+
+  it('an utterance withdrawn by the engine hands over an empty interim', async () => {
+    const { speech, transcriber } = setup();
+    const { heard, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
+    speech.update('', 'eh');
+    speech.update('', '');
+    expect(heard).toEqual(['interim:eh', 'interim:']);
+    await stream.finish();
+  });
+
   it('feeds the frames to the dictation session', async () => {
     const { speech, transcriber } = setup();
-    const stream = await transcriber.startStream(() => undefined);
+    const stream = await transcriber.startStream(recorder().listener);
     const frame = pcm(20, 0.3);
     stream.push(frame);
     expect(speech.pushed).toEqual([frame]);
@@ -204,8 +281,8 @@ describe('DictationTranscriber: a stream (all computer audio, one app)', () => {
 
   it('finish hands over the lines the stop committed, then nothing more', async () => {
     const { speech, transcriber } = setup();
-    const lines: string[] = [];
-    const stream = await transcriber.startStream((text) => lines.push(text));
+    const { lines, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
     speech.commit('[00:00.00-00:01.00] uno');
     speech.finalCommitted = '[00:00.00-00:01.00] uno\n[00:01.00-00:02.00] dos';
     await stream.finish();
@@ -219,27 +296,27 @@ describe('DictationTranscriber: a stream (all computer audio, one app)', () => {
   it('hands over the line the stop committed from the last interim, which comes with no update', async () => {
     const { speech, transcriber } = setup();
     speech.stopEmits = false;
-    const lines: string[] = [];
-    const stream = await transcriber.startStream((text) => lines.push(text));
-    speech.commit('[00:00.00-00:01.00] uno');
+    const { heard, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
+    speech.update('[00:00.00-00:01.00] uno', 'dos');
     speech.finalCommitted = '[00:00.00-00:01.00] uno\n[00:01.00-00:01.80] dos';
     await stream.finish();
-    expect(lines).toEqual(['uno', 'dos']);
+    expect(heard).toEqual(['line:uno', 'interim:dos', 'line:dos']);
   });
 
   it('cancel stops the session and hands over nothing it committed', async () => {
     const { speech, transcriber } = setup();
-    const lines: string[] = [];
-    const stream = await transcriber.startStream((text) => lines.push(text));
+    const { heard, listener } = recorder();
+    const stream = await transcriber.startStream(listener);
     speech.finalCommitted = '[00:00.00-00:01.00] uno';
     await stream.cancel();
-    expect(lines).toEqual([]);
+    expect(heard).toEqual([]);
     expect(speech.liveStopped).toBe(1);
   });
 
   it('a session that cannot start fails the start', async () => {
     const { speech, transcriber } = setup();
     speech.liveStartError = new Error('key refused');
-    await expect(transcriber.startStream(() => undefined)).rejects.toThrow('key refused');
+    await expect(transcriber.startStream(recorder().listener)).rejects.toThrow('key refused');
   });
 });

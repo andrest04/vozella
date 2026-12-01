@@ -61,6 +61,12 @@ export const systemSpeechTimer: CloudSpeechTimer = {
     }),
 };
 
+/**
+ * Whose live pass a streaming session serves: a recording's, or a dictation's, whose words are
+ * typed as they are heard and so must become final at each short pause.
+ */
+export type LiveTranscriptionUse = 'meeting' | 'dictation';
+
 /** What the cloud transcription engines need from the app. */
 export interface CloudTranscriptionOptions {
   /** A cloud engine is ready when the key of its provider is stored. */
@@ -75,6 +81,7 @@ export interface CloudTranscriptionOptions {
   readonly streaming?: (
     kind: CloudTranscriptionKind,
     settings: AppSettings,
+    use: LiveTranscriptionUse,
   ) => StreamingSpeechProvider | null;
   /**
    * The clock of the uploads: their pacing, backoff and rate limit waits. Tests replace it with
@@ -279,13 +286,18 @@ export class TranscriptionRuntime {
    * kept-warm local engine and lost audio only logged, never reported to the recording.
    */
   async dictationEngine(): Promise<SpeechEngineProvider> {
-    return this.engineFor(this.dictationLocal, (kind, error, lostMs) => {
-      this.options.logger.warn('dictation transcription lost audio', {
-        engine: kind,
-        lostMs: Math.round(lostMs),
-        cause: error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
-      });
-    });
+    return this.engineFor(
+      this.dictationLocal,
+      (kind, error, lostMs) => {
+        this.options.logger.warn('dictation transcription lost audio', {
+          engine: kind,
+          lostMs: Math.round(lostMs),
+          cause:
+            error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
+        });
+      },
+      'dictation',
+    );
   }
 
   private pacerOf(kind: CloudTranscriptionKind): CloudRequestPacer {
@@ -320,28 +332,37 @@ export class TranscriptionRuntime {
    */
   async engine(): Promise<SpeechEngineProvider> {
     const { logger } = this.options;
-    return this.engineFor(this.local, (kind, error, lostMs) => {
-      logger.warn('live transcription lost audio', {
-        engine: kind,
-        lostMs: Math.round(lostMs),
-        cause: error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
-      });
-      if (!isFatalSpeechFailure(error)) return;
-      for (const listener of [...this.liveFailureListeners]) {
-        try {
-          listener({ engine: kind, error });
-        } catch (thrown) {
-          // A throwing listener must not reach the engine, which is still holding the take.
-          logger.warn('live failure listener threw', { error: String(thrown) });
+    return this.engineFor(
+      this.local,
+      (kind, error, lostMs) => {
+        logger.warn('live transcription lost audio', {
+          engine: kind,
+          lostMs: Math.round(lostMs),
+          cause:
+            error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
+        });
+        if (!isFatalSpeechFailure(error)) return;
+        for (const listener of [...this.liveFailureListeners]) {
+          try {
+            listener({ engine: kind, error });
+          } catch (thrown) {
+            // A throwing listener must not reach the engine, which is still holding the take.
+            logger.warn('live failure listener threw', { error: String(thrown) });
+          }
         }
-      }
-    });
+      },
+      'meeting',
+    );
   }
 
-  /** The selected engine, with `local` for this device and `onLost` for a cloud engine's gaps. */
+  /**
+   * The selected engine, with `local` for this device, `onLost` for a cloud engine's gaps and
+   * `use` for the streaming session of its live pass.
+   */
   private async engineFor(
     local: SpeechEngineProvider,
     onLost: (kind: CloudTranscriptionKind, error: unknown, lostMs: number) => void,
+    use: LiveTranscriptionUse,
   ): Promise<SpeechEngineProvider> {
     const { settings, cloud } = this.options;
     if (settings === undefined || cloud === undefined) return local;
@@ -366,7 +387,7 @@ export class TranscriptionRuntime {
       case 'streaming':
         return new StreamingSpeechEngineProvider({
           ...uploads,
-          streaming: () => cloud.streaming?.(kind, saved) ?? null,
+          streaming: () => cloud.streaming?.(kind, saved, use) ?? null,
           streamingTimer: cloud.streamingTimer ?? systemSpeechTimer,
         });
     }

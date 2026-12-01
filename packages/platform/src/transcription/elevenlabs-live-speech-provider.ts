@@ -46,6 +46,15 @@ export const ELEVENLABS_FORCED_COMMIT_MS = 25_000;
 export const ELEVENLABS_QUIET_RMS = 0.01;
 
 /**
+ * Dictation commits at a pause this long after speech: three quiet chunks. A dictation types its
+ * words as they are heard, and a commit is what makes them final, so it cannot wait 20 s. Long
+ * enough to pass the gaps between words, short enough that a sentence settles while the speaker
+ * draws breath. The integration commits manually, so the pause is measured here, on the levels of
+ * the chunks it sends; the API's own VAD commit strategy is not used.
+ */
+export const ELEVENLABS_DICTATION_PAUSE_MS = 750;
+
+/**
  * After this long without a chunk (a paused take), a short silence goes out: the server closes a
  * socket that hears nothing for 15 s, and keep-alives need audio.
  */
@@ -94,6 +103,12 @@ export interface ElevenLabsLiveOptions {
   readonly checkKey: (key: string, cancel: CancelSignal) => Promise<void>;
   /** Tests replace it; production uses the runtime's `WebSocket`. */
   readonly socket?: LiveSocketFactory;
+  /**
+   * A dictation session: it also commits once this much quiet follows speech
+   * ({@link ELEVENLABS_DICTATION_PAUSE_MS}), and drops the partials that come while such a commit
+   * is unanswered. Left out, a session commits only every 20 to 25 s, as a meeting needs.
+   */
+  readonly pauseCommitMs?: number;
 }
 
 /**
@@ -213,6 +228,10 @@ class ElevenLabsLiveSession implements StreamingSpeechSession {
   private uncommittedFromMs = 0;
   /** How far the last answered commit reaches, in server ms. */
   private answeredMs = 0;
+  /** A loud chunk was sent since the last commit. */
+  private spokeSinceCommit = false;
+  /** Quiet audio sent since the last loud chunk, in ms. */
+  private quietMs = 0;
   private readonly points: CommitPoint[] = [];
   private readonly silences: InjectedSilence[] = [];
   /** A plain committed transcript waiting for its timestamped twin. */
@@ -366,18 +385,30 @@ class ElevenLabsLiveSession implements StreamingSpeechSession {
   }
 
   /**
-   * Sends one chunk; `auto` commits it at a quiet point past 20 s or at 25 s, `force` whenever
-   * audio is uncommitted. False when the socket refused it and the session ended.
+   * Sends one chunk; `auto` commits it at a quiet point past 20 s or at 25 s (a dictation also at
+   * a short pause after speech), `force` whenever audio is uncommitted. False when the socket
+   * refused it and the session ended.
    */
   private sendChunk(samples: Float32Array, mode: CommitMode, silence = false): boolean {
     const startMs = samplesToMs(this.serverSamples);
     const endMs = samplesToMs(this.serverSamples + samples.length);
     const uncommitted = endMs - this.uncommittedFromMs;
+    const quiet = rms(samples) < ELEVENLABS_QUIET_RMS;
+    if (quiet) {
+      this.quietMs += endMs - startMs;
+    } else {
+      this.quietMs = 0;
+      this.spokeSinceCommit = true;
+    }
+    const { pauseCommitMs } = this.options;
+    const paused =
+      pauseCommitMs !== undefined && this.spokeSinceCommit && this.quietMs >= pauseCommitMs;
     const commit =
       mode === 'force'
         ? uncommitted > 0
         : uncommitted >= ELEVENLABS_FORCED_COMMIT_MS ||
-          (uncommitted >= ELEVENLABS_COMMIT_AFTER_MS && rms(samples) < ELEVENLABS_QUIET_RMS);
+          (uncommitted >= ELEVENLABS_COMMIT_AFTER_MS && quiet) ||
+          paused;
     const frame = JSON.stringify({
       message_type: 'input_audio_chunk',
       audio_base_64: base64(float32ToPcm16(samples)),
@@ -390,6 +421,7 @@ class ElevenLabsLiveSession implements StreamingSpeechSession {
     if (commit) {
       this.points.push({ startMs: this.uncommittedFromMs, endMs });
       this.uncommittedFromMs = endMs;
+      this.spokeSinceCommit = false;
     }
     if (!this.finishing) this.armIdle();
     return true;
@@ -468,6 +500,10 @@ class ElevenLabsLiveSession implements StreamingSpeechSession {
   /** The text of the uncommitted audio so far: words spread over it. Empty withdraws the last. */
   private onPartial(message: Json): void {
     if (typeof message.text !== 'string') return;
+    // A dictation types its interim words: a partial between a commit and its transcript could
+    // withdraw words the transcript is about to give back, so the field would flicker. The next
+    // partial after the transcript carries whatever was said meanwhile.
+    if (this.options.pauseCommitMs !== undefined && this.points.length > 0) return;
     const said = text(message.text);
     const fromMs = this.engineMs(this.uncommittedFromMs);
     const toMs = this.engineMs(samplesToMs(this.serverSamples));

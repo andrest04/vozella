@@ -15,6 +15,7 @@ import {
   createCloudSpeechToTextClient,
   createStreamingSpeechProvider,
   fakeAsrPhrasesFromEnv,
+  fakeAsrReviseFromEnv,
   fakeEngineOptionsFromEnv,
   FakeFetch,
   FakeSpeechEngine,
@@ -90,6 +91,7 @@ export function composeTranscription(deps: ComposeTranscriptionDeps): Transcript
       ? new FakeSpeechEngine(
           Math.max(0, Number(deps.env.VOZELLA_FAKE_ASR_OFFLINE_PUSH_MS) || 0),
           fakeAsrPhrasesFromEnv(deps.env),
+          { revise: fakeAsrReviseFromEnv(deps.env) },
         )
       : deps.asr,
     hardware: () => deps.hardware.detect(),
@@ -110,7 +112,8 @@ export function composeTranscription(deps: ComposeTranscriptionDeps): Transcript
       // The live session of an engine that streams. The runtime asks only for such an engine (the
       // engine table says which), so the fake build answers every ask with its scripted session.
       // Both wait in real time: the fake's delay, and the adapter's KeepAlive while it is silent.
-      streaming: (kind, settings) =>
+      // A dictation's session makes its words final at each short pause.
+      streaming: (kind, settings, use) =>
         deps.fakeNative
           ? new FakeStreamingSpeechProvider(
               {
@@ -126,7 +129,12 @@ export function composeTranscription(deps: ComposeTranscriptionDeps): Transcript
                 ...(deps.fetch ? { fetch: deps.fetch } : {}),
                 ...(deps.socket ? { socket: deps.socket } : {}),
               },
-              { kind, settings, model: settings.cloudTranscriptionModelId },
+              {
+                kind,
+                settings,
+                model: settings.cloudTranscriptionModelId,
+                dictation: use === 'dictation',
+              },
             ),
     },
     ...(deps.fakeNative

@@ -86,6 +86,7 @@ describe('createStreamingSpeechProvider', () => {
     reply: FakeHttpReply = {},
     key: string | null = ELEVENLABS_KEY,
     model: string | null = null,
+    dictation = false,
   ) => {
     const sockets = new ScriptedLiveSockets();
     const fake = new FakeFetch(reply);
@@ -96,12 +97,12 @@ describe('createStreamingSpeechProvider', () => {
         fetch: fake.fetch,
         socket: sockets.factory,
       },
-      { kind: 'ElevenLabs', settings: readSettings({}), model },
+      { kind: 'ElevenLabs', settings: readSettings({}), model, dictation },
     );
     if (provider === null) throw new Error('ElevenLabs must stream');
     const closed: (ApiProviderError | null)[] = [];
     const heard: string[] = [];
-    provider.open(
+    const session = provider.open(
       { language: 'es-US', sampleRate: RATE, cancel: none() },
       {
         opened: () => heard.push('opened'),
@@ -110,8 +111,27 @@ describe('createStreamingSpeechProvider', () => {
         closed: (error) => closed.push(error),
       },
     );
-    return { provider, sockets, fake, closed, heard };
+    return { provider, session, sockets, fake, closed, heard };
   };
+
+  /** Starts the session, sends 1 s of speech then 750 ms of quiet, and says whether it committed. */
+  const commitsAtShortPause = async (dictation: boolean): Promise<boolean> => {
+    const { session, sockets } = streaming({}, ELEVENLABS_KEY, null, dictation);
+    await settle();
+    const socket = sockets.sockets[0];
+    socket?.open();
+    socket?.message({ message_type: 'session_started', session_id: 's', config: {} });
+    session.send(new Float32Array(RATE).fill(0.5));
+    session.send(new Float32Array((RATE * 3) / 4));
+    return (socket?.sent ?? []).some(
+      (frame) => typeof frame === 'string' && (JSON.parse(frame) as { commit: boolean }).commit,
+    );
+  };
+
+  it('a dictation session commits at a short pause; a meeting one does not', async () => {
+    expect(await commitsAtShortPause(true)).toBe(true);
+    expect(await commitsAtShortPause(false)).toBe(false);
+  });
 
   it('builds the Scribe realtime provider on its endpoint, with the live pair of the default model', async () => {
     const { provider, sockets, heard } = streaming();

@@ -17,7 +17,12 @@ import {
   type DictationState,
   type DictationTimers,
 } from './dictation-controller';
-import type { DictationClipResult, DictationMode, DictationStream } from './dictation-transcriber';
+import type {
+  DictationClipResult,
+  DictationMode,
+  DictationStream,
+  DictationStreamListener,
+} from './dictation-transcriber';
 
 const NOTEPAD: ForegroundTarget = {
   windowHandle: 1001,
@@ -156,10 +161,12 @@ class FakeTranscriber {
     if (this.result instanceof Error) throw this.result;
     return this.result;
   }
-  async startStream(onLine: (text: string) => void): Promise<DictationStream> {
+  async startStream(listener: DictationStreamListener): Promise<DictationStream> {
     if (this.streamGate) await this.streamGate;
     if (this.streamError) throw this.streamError;
-    const stream = new FakeStream(onLine);
+    const stream = new FakeStream((text) => {
+      listener.onLine(text);
+    });
     this.streams.push(stream);
     return stream;
   }

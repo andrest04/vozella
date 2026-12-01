@@ -76,7 +76,7 @@ function speech(transcribed: string[]): DictationSpeech {
     startLive: () => Promise.resolve(),
     pushLive: () => undefined,
     stopLive: () => Promise.resolve(''),
-    onLiveCommitted: () => () => undefined,
+    onLiveUpdate: () => () => undefined,
   };
 }
 

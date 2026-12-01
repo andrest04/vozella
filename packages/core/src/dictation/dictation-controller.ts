@@ -279,8 +279,11 @@ export class DictationController {
     const [capturing, streaming] = await Promise.allSettled([
       this.deps.capture.start(source, { retainAudio: mode === 'clip' }),
       mode === 'stream'
-        ? this.deps.transcriber.startStream((line) => {
-            this.onLine(session, line);
+        ? this.deps.transcriber.startStream({
+            onLine: (line) => {
+              this.onLine(session, line);
+            },
+            onInterim: () => undefined,
           })
         : Promise.resolve(null),
     ]);
