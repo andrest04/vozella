@@ -681,7 +681,7 @@
   "Ui_SettingsTabDictation": "Dictation",
   "Ui_DictationHeader": "Dictation",
   "Ui_DictationToggle": "Dictate into any app",
-  "Ui_DictationDescription": "Click into a text box in any app, press the shortcut and speak. Press it again to type what you said, or Esc to cancel. Works with or without a recording.",
+  "Ui_DictationDescription": "Click into a text box in any app, hold the shortcut and speak, or tap it to keep listening. Your words are typed as you speak and corrected in place as they become clear. Esc stops at once and keeps what is already typed. Works with or without a recording.",
   "Ui_DictationShortcut": "Shortcut",
   "Ui_DictationShortcutDescription": "Starts and stops a dictation.",
   "Ui_DictationShortcutChange": "Change shortcut, now {0}",

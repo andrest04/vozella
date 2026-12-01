@@ -681,7 +681,7 @@
   "Ui_SettingsTabDictation": "Dictado",
   "Ui_DictationHeader": "Dictado",
   "Ui_DictationToggle": "Dictar en cualquier app",
-  "Ui_DictationDescription": "Haz clic en un cuadro de texto de cualquier app, pulsa el atajo y habla. Vuelve a pulsarlo para escribir lo que dijiste, o pulsa Esc para cancelar. Funciona con o sin grabación.",
+  "Ui_DictationDescription": "Haz clic en un cuadro de texto de cualquier app, mantén pulsado el atajo y habla, o púlsalo brevemente para seguir escuchando. Tus palabras se escriben mientras hablas y se corrigen en su sitio cuando quedan claras. Esc se detiene al instante y conserva lo ya escrito. Funciona con o sin grabación.",
   "Ui_DictationShortcut": "Atajo",
   "Ui_DictationShortcutDescription": "Empieza y detiene un dictado.",
   "Ui_DictationShortcutChange": "Cambiar atajo, ahora {0}",

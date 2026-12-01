@@ -75,7 +75,8 @@ function speech(transcribed: string[]): DictationSpeech {
     },
     startLive: () => Promise.resolve(),
     pushLive: () => undefined,
-    stopLive: () => Promise.resolve(''),
+    // The stop commits what was still heard and hands it back.
+    stopLive: () => Promise.resolve('[00:00.00-00:01.00] hola desde el micrófono'),
     onLiveUpdate: () => () => undefined,
   };
 }
@@ -170,11 +171,8 @@ describe('composeDictation', () => {
     await vi.waitFor(() => {
       expect(t.dictation.status().state).toEqual({ status: 'typed', appName: 'notepad.exe' });
     });
-    expect(t.injector.typed).toEqual(['hola desde el micrófono']);
+    expect(t.injector.fieldText).toBe('hola desde el micrófono ');
     expect(t.held.has('Escape')).toBe(false);
-    // The clip waited under the data root and is gone.
-    expect(path.dirname(t.transcribed[0] ?? '')).toBe(t.clipsDirectory);
-    expect(await readdir(t.clipsDirectory)).toEqual([]);
   });
 
   it('shows the overlay while a dictation runs and closes it on quit', async () => {

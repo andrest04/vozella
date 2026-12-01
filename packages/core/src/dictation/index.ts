@@ -6,3 +6,4 @@ export * from './dictation-overlay';
 export * from './text-injector';
 export * from './hold-key';
 export * from './typing-edit';
+export * from './live-field';

@@ -14,7 +14,9 @@ import {
   type DictationCaptureSource,
 } from './dictation-capture';
 import { DictationBacklog } from './dictation-backlog';
-import type { DictationMode, DictationStream, DictationTranscriber } from './dictation-transcriber';
+import type { DictationStream, DictationTranscriber } from './dictation-transcriber';
+import { LiveField } from './live-field';
+import type { TypingEdit } from './typing-edit';
 import type { WarmTimers } from './warm-recognizer';
 
 export type DictationSourceKind = DictationCaptureSource['kind'];
@@ -39,6 +41,7 @@ export type DictationErrorReason =
   | 'nothing-heard'
   /** Text was heard but not typed; it is in the history. */
   | 'focus-changed'
+  /** Typing was cut off (held keys, or the field took fewer keys than sent); it is in the history. */
   | 'interrupted';
 
 export type DictationState =
@@ -58,6 +61,7 @@ export type DictationOutcome = 'typed' | FieldHoldReason | 'interrupted';
 
 export interface DictationHistoryEntry {
   readonly id: number;
+  /** The whole final text of the dictation, whether or not all of it reached the field. */
   readonly text: string;
   readonly atMs: number;
   /** The process of the field it was aimed at, such as `chrome.exe`. */
@@ -69,19 +73,16 @@ export interface DictationHistoryEntry {
 export const DICTATION_HISTORY_LIMIT = 10;
 /** While typing waits for the shortcut keys to be released, it looks again this often. */
 export const DICTATION_MODIFIER_RETRY_MS = 100;
-/** Keys still held after this long: the text goes to the history instead of turning into shortcuts. */
+/** Keys still held this long after the stop: the rest goes to the history, not into shortcuts. */
 export const DICTATION_MODIFIER_WAIT_MS = 3000;
-/** While a streamed dictation waits for its field to have focus again, it looks this often. */
+/** While a dictation waits for its field to have focus again, it looks this often. */
 export const DICTATION_FOCUS_RETRY_MS = 500;
 
 export type DictationTimers = WarmTimers;
 
 export interface DictationControllerDeps {
   readonly capture: Pick<DictationCapture, 'start' | 'stop' | 'cancel' | 'subscribe'>;
-  readonly transcriber: Pick<
-    DictationTranscriber,
-    'isReady' | 'warm' | 'transcribeClip' | 'startStream'
-  >;
+  readonly transcriber: Pick<DictationTranscriber, 'isReady' | 'warm' | 'startStream'>;
   readonly injector: TextInjectorPort;
   readonly settings: Pick<SettingsStore, 'load'>;
   readonly timers: DictationTimers;
@@ -89,8 +90,8 @@ export interface DictationControllerDeps {
   /** Failures that are shown as a reason, for the log. */
   readonly onError?: (error: unknown) => void;
   /**
-   * A streamed dictation heard more than the backlog keeps before its engine was ready, and the
-   * oldest audio was dropped. Called once per dictation, for the log.
+   * A dictation heard more than the backlog keeps before its engine was ready, and the oldest
+   * audio was dropped. Called once per dictation, for the log.
    */
   readonly onBacklogDropped?: (droppedMs: number) => void;
 }
@@ -98,18 +99,21 @@ export interface DictationControllerDeps {
 type Phase = 'idle' | 'starting' | 'listening' | 'stopping';
 
 interface Session {
-  readonly mode: DictationMode;
   readonly source: DictationCaptureSource;
   readonly target: ForegroundTarget;
   readonly cancel: CancelSource;
   stream: DictationStream | null;
-  /** A streamed source's frames until its session is open; null for a clip, which keeps them all. */
-  readonly backlog: DictationBacklog | null;
-  /** Text waiting to be typed, exactly as it will be typed. */
-  readonly queue: string[];
-  readonly typed: string[];
-  /** Text that was sent and cut off. */
-  readonly cutOff: string[];
+  /** The source's frames until its session is open. */
+  readonly backlog: DictationBacklog;
+  /** What the field should show, and what dictation typed into it. */
+  readonly field: LiveField;
+  /** Every finished utterance, in order: the text the history keeps. */
+  readonly heard: string[];
+  /**
+   * The field took fewer keys than were sent: what it holds is unknown, so nothing more is
+   * edited in this dictation.
+   */
+  broken: boolean;
   held: FieldHoldReason | null;
   retry: (() => void) | null;
   unsubscribe: () => void;
@@ -119,11 +123,16 @@ const captureReason = (error: unknown): DictationErrorReason =>
   error instanceof DictationCaptureError ? error.code : 'start-failed';
 
 /**
- * Dictation from the first press to the typed text. The first press takes the field in front,
- * then opens the source and warms the engine; the second stops and types. A microphone clip is
- * transcribed at the stop and typed once; a streamed source types each finished line as it comes.
- * Before every insert the same window and control must still have focus: text that cannot be
- * typed is kept in a short history instead.
+ * Dictation from the first press to the typed text, typed live. The first press takes the field
+ * in front, then opens the source and the engine's live session; the stop finishes the session.
+ * Words go into the field as they are heard and are corrected in place when the engine revises
+ * them: each edit erases only the changed end of the utterance being heard and types the new
+ * end. A finished utterance gets a space after it and is never touched again, so no edit reaches
+ * text that was in the field before. Edits wait while keys are held (Backspace with Ctrl held
+ * would erase a word) and while the field is not the one the dictation started in; they go on
+ * only in that same field, with the newest words. Esc stops at once and leaves what is already
+ * in the field as it is: erasing it would need many Backspaces into a field that may have moved.
+ * The history keeps the whole text of each dictation.
  */
 export class DictationController {
   private phase: Phase = 'idle';
@@ -164,7 +173,7 @@ export class DictationController {
     return () => this.historyListeners.delete(listener);
   }
 
-  /** The shortcut: starts when nothing runs, stops while listening, is ignored while it types. */
+  /** The shortcut: starts when nothing runs, stops while listening, is ignored while it stops. */
   async toggle(): Promise<void> {
     switch (this.phase) {
       case 'idle':
@@ -182,7 +191,7 @@ export class DictationController {
     }
   }
 
-  /** Esc: ends the session and types nothing more. */
+  /** Esc: ends the session at once. What is already in the field stays; nothing more is typed. */
   async cancel(): Promise<void> {
     const session = this.session;
     if (this.phase === 'idle') return;
@@ -243,29 +252,28 @@ export class DictationController {
     }
     if (this.attempts !== attempt) return;
 
-    const mode: DictationMode = source.kind === 'mic' ? 'clip' : 'stream';
     const session: Session = {
-      mode,
       source,
       target,
       cancel: new CancelSource(),
       stream: null,
-      backlog: mode === 'stream' ? new DictationBacklog() : null,
-      queue: [],
-      typed: [],
-      cutOff: [],
+      backlog: new DictationBacklog(),
+      field: new LiveField(),
+      heard: [],
+      broken: false,
       held: null,
       retry: null,
       unsubscribe: () => undefined,
     };
     this.session = session;
-    this.deps.transcriber.warm(mode);
+    // Every source is heard live, the microphone too: its words are typed while it speaks.
+    this.deps.transcriber.warm('stream');
     session.unsubscribe = this.deps.capture.subscribe({
       onFrame: (frame) => {
         if (this.session !== session) return;
         // Until the engine is ready (a model loading, a socket connecting) the frames wait.
         if (session.stream !== null) session.stream.push(frame.pcm);
-        else session.backlog?.add(frame.pcm);
+        else session.backlog.add(frame.pcm);
       },
       onLevel: (level) => {
         if (this.session === session && this.phase === 'listening') {
@@ -277,24 +285,24 @@ export class DictationController {
       },
     });
     const [capturing, streaming] = await Promise.allSettled([
-      this.deps.capture.start(source, { retainAudio: mode === 'clip' }),
-      mode === 'stream'
-        ? this.deps.transcriber.startStream({
-            onLine: (line) => {
-              this.onLine(session, line);
-            },
-            onInterim: () => undefined,
-          })
-        : Promise.resolve(null),
+      this.deps.capture.start(source, { retainAudio: false }),
+      this.deps.transcriber.startStream({
+        onLine: (line) => {
+          this.onLine(session, line);
+        },
+        onInterim: (text) => {
+          this.onInterim(session, text);
+        },
+      }),
     ]);
     if (this.session !== session) {
       // Cancelled while it opened.
-      if (streaming.status === 'fulfilled') await streaming.value?.cancel().catch(() => undefined);
+      if (streaming.status === 'fulfilled') await streaming.value.cancel().catch(() => undefined);
       return;
     }
     if (capturing.status === 'rejected' || streaming.status === 'rejected') {
       this.release(session);
-      if (streaming.status === 'fulfilled') await streaming.value?.cancel().catch(() => undefined);
+      if (streaming.status === 'fulfilled') await streaming.value.cancel().catch(() => undefined);
       if (capturing.status === 'fulfilled') await this.deps.capture.cancel().catch(() => undefined);
       this.session = null;
       this.phase = 'idle';
@@ -322,7 +330,7 @@ export class DictationController {
    * only a few frames, so a burst of small ones would lose all but the last.
    */
   private feedBacklog(session: Session): void {
-    if (session.backlog === null || session.stream === null) return;
+    if (session.stream === null) return;
     const { pcm, droppedMs } = session.backlog.take();
     if (pcm.byteLength > 0) session.stream.push(pcm);
     if (droppedMs > 0) this.deps.onBacklogDropped?.(droppedMs);
@@ -332,6 +340,7 @@ export class DictationController {
     return this.stopRequested;
   }
 
+  /** Finishes the session, brings its last words into the field, then ends. */
   private async stop(session: Session): Promise<void> {
     if (this.session !== session || this.phase !== 'listening') return;
     this.phase = 'stopping';
@@ -341,46 +350,42 @@ export class DictationController {
       return null;
     });
     const lost = clip?.lost != null;
-    if (session.mode === 'clip') {
-      if (clip === null) {
-        this.finish(session, 'start-failed');
-        return;
-      }
-      let result: Awaited<ReturnType<DictationTranscriber['transcribeClip']>>;
-      try {
-        result = await this.deps.transcriber.transcribeClip(clip, session.cancel.signal);
-      } catch (error) {
-        this.deps.onError?.(error);
-        this.finish(session, 'transcription-failed');
-        return;
-      }
-      if (this.session !== session) return;
-      if (result.kind === 'text') session.queue.push(result.text);
-    } else {
-      try {
-        await session.stream?.finish();
-      } catch (error) {
-        this.deps.onError?.(error);
-      }
-      if (this.session !== session) return;
+    try {
+      // The session commits what it still held as an interim; its lines arrive before this ends.
+      await session.stream?.finish();
+    } catch (error) {
+      this.deps.onError?.(error);
     }
+    if (this.session !== session) return;
     this.cancelRetry(session);
-    await this.typeQueued(session);
+    await this.typeRest(session);
     if (this.session !== session) return;
     this.finish(session, lost ? 'source-lost' : 'nothing-heard');
   }
 
-  /** A streamed line: typed now when the field has focus, or kept until it does. */
+  /** A finished utterance: settled in the field now when it can be, or as soon as it can. */
   private onLine(session: Session, line: string): void {
     if (this.session !== session) return;
-    session.queue.push(`${line} `);
+    session.heard.push(line);
+    session.field.finish(line);
     if (this.phase === 'listening') this.drain(session);
   }
 
-  /** Types while listening; a field that is not ready is tried again later, never waited on. */
+  /** The utterance being heard changed: the field follows when it can. */
+  private onInterim(session: Session, text: string): void {
+    if (this.session !== session) return;
+    session.field.hear(text);
+    if (this.phase === 'listening') this.drain(session);
+  }
+
+  /**
+   * Edits the field while listening. A field that is not ready is tried again later, never
+   * waited on; meanwhile new words only change what the next edit aims at, so one edit at a time
+   * reaches the field, always towards the newest words.
+   */
   private drain(session: Session): void {
     if (session.retry !== null) return;
-    const wait = this.typeReady(session);
+    const wait = this.typeLive(session);
     if (wait === null) return;
     session.retry = this.deps.timers.after(wait, () => {
       session.retry = null;
@@ -389,17 +394,14 @@ export class DictationController {
   }
 
   /**
-   * At the stop: types what is queued, waiting a little for the shortcut keys to be released.
-   * A field without focus is not waited for; its text goes to the history.
+   * At the stop: brings the field to the final text, waiting a little for the shortcut keys to
+   * be released. A field without focus is not waited for; the text is in the history.
    */
-  private async typeQueued(session: Session): Promise<void> {
+  private async typeRest(session: Session): Promise<void> {
     for (let waited = 0; ; waited += DICTATION_MODIFIER_RETRY_MS) {
-      const wait = this.typeReady(session);
+      const wait = this.typeLive(session);
       if (wait === null || session.held !== null) return;
-      if (waited >= DICTATION_MODIFIER_WAIT_MS) {
-        session.cutOff.push(...session.queue.splice(0));
-        return;
-      }
+      if (waited >= DICTATION_MODIFIER_WAIT_MS) return;
       await new Promise<void>((resolve) => {
         this.deps.timers.after(DICTATION_MODIFIER_RETRY_MS, resolve);
       });
@@ -408,18 +410,23 @@ export class DictationController {
   }
 
   /**
-   * Types queued text while the field is ready. Returns null when the queue is empty, or how long
-   * to wait before trying again: held keys or an open menu briefly, a field without focus longer.
+   * Applies the edits the field needs while it is ready. Returns null when it shows everything
+   * heard (or can no longer be edited), or how long to wait before trying again: held keys or an
+   * open menu briefly, a field without focus longer.
    */
-  private typeReady(session: Session): number | null {
-    while (session.queue.length > 0) {
+  private typeLive(session: Session): number | null {
+    for (;;) {
+      if (session.broken) return null;
+      const edit = session.field.next();
+      if (edit === null) return null;
       const wait = this.injectionWait(session);
       if (wait !== null) return wait;
-      const text = session.queue.shift() ?? '';
-      if (this.type(text)) session.typed.push(text);
-      else session.cutOff.push(text);
+      if (!this.replace(edit)) {
+        session.broken = true;
+        return null;
+      }
+      session.field.applied(edit);
     }
-    return null;
   }
 
   /**
@@ -442,9 +449,10 @@ export class DictationController {
     return null;
   }
 
-  private type(text: string): boolean {
+  /** One edit in one OS call. False when the field did not take all of it. */
+  private replace(edit: TypingEdit): boolean {
     try {
-      const result = this.deps.injector.typeText(text);
+      const result = this.deps.injector.replaceText(edit.backspaces, edit.text);
       return result.sent >= result.expected;
     } catch (error) {
       this.deps.onError?.(error);
@@ -452,29 +460,28 @@ export class DictationController {
     }
   }
 
-  /** Ends the session: typed, or the reason with what was not typed kept in the history. */
+  /** Ends the session: typed, or the reason; the history keeps the whole text either way. */
   private finish(session: Session, nothing: DictationErrorReason): void {
     if (this.session !== session) return;
     this.release(session);
     this.session = null;
     this.phase = 'idle';
     const appName = session.target.processName;
-    const join = (parts: readonly string[]): string => parts.join(' ').replace(/\s+/g, ' ').trim();
-    const untyped = join([...session.cutOff, ...session.queue]);
-    if (untyped !== '') {
-      const outcome: DictationOutcome =
-        session.queue.length > 0 && session.held !== null ? session.held : 'interrupted';
-      this.remember(untyped, appName, outcome);
-      this.emit({ status: 'error', reason: outcome, appName });
+    const text = session.heard.join(' ').replace(/\s+/g, ' ').trim();
+    if (text === '') {
+      this.emit({ status: 'error', reason: nothing, appName: null });
       return;
     }
-    const typed = join(session.typed);
-    if (typed !== '') {
-      this.remember(typed, appName, 'typed');
+    if (!session.broken && session.field.settled) {
+      this.remember(text, appName, 'typed');
       this.emit({ status: 'typed', appName });
       return;
     }
-    this.emit({ status: 'error', reason: nothing, appName: null });
+    const outcome: DictationOutcome = session.broken
+      ? 'interrupted'
+      : (session.held ?? 'interrupted');
+    this.remember(text, appName, outcome);
+    this.emit({ status: 'error', reason: outcome, appName });
   }
 
   private remember(text: string, appName: string | null, outcome: DictationOutcome): void {
