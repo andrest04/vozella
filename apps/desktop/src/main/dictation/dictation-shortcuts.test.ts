@@ -241,8 +241,19 @@ describe('DictationShortcuts: the state stream', () => {
       {
         state: { status: 'transcribing' },
         shortcut: { status: 'registered', accelerator: DEFAULT },
+        hold: 'latched',
       },
     ]);
+  });
+
+  it('a dictation started by a press keeps listening until the next press; idle has no hold', async () => {
+    const { controller, shortcuts, session } = await setup();
+    expect(controller.status().hold).toBeUndefined();
+    shortcuts.press(DEFAULT);
+    session.set({ status: 'listening', source: 'mic', level: 0 }, true);
+    expect(controller.status().hold).toBe('latched');
+    session.set({ status: 'typed', appName: null }, false);
+    expect(controller.status().hold).toBeUndefined();
   });
 
   it(`sends levels at most once per ${String(DICTATION_LEVEL_INTERVAL_MS)} ms, the latest one last`, async () => {

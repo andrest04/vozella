@@ -81,13 +81,17 @@ export function DictationOverlayContainer({
       .catch(() => undefined);
   }, [state, sounds]);
 
-  const model = state ? dictationOverlayModel(state, t) : null;
+  const model = state ? dictationOverlayModel(state, t, status?.hold) : null;
   return (
     <DictationOverlayView
       model={model}
       phase={faded === serial ? 'out' : 'in'}
       stopKeys={status ? acceleratorKeys(status.shortcut.accelerator) : []}
-      labels={{ stop: t('Ui_DictationStopHint'), cancel: t('Ui_DictationCancelHint') }}
+      labels={{
+        stop: t('Ui_DictationStopHint'),
+        release: t('Ui_DictationReleaseHint'),
+        cancel: t('Ui_DictationCancelHint'),
+      }}
     />
   );
 }

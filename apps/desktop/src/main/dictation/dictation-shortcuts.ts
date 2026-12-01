@@ -110,10 +110,11 @@ export class DictationShortcuts {
   }
 
   status(): DictationStatusDto {
-    return {
+    const status: DictationStatusDto = {
       state: this.deps.session.state,
       shortcut: { status: this.shortcutStatus, accelerator: this.accelerator },
     };
+    return this.deps.session.isActive ? { ...status, hold: 'latched' } : status;
   }
 
   /** The last dictations, newest first. */

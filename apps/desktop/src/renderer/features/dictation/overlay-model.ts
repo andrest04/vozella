@@ -1,4 +1,8 @@
-import type { DictationErrorReasonDto, DictationStateDto } from '@vozella/contracts';
+import type {
+  DictationErrorReasonDto,
+  DictationHoldDto,
+  DictationStateDto,
+} from '@vozella/contracts';
 import type { StringKey, Translate } from '../../i18n/translate';
 import { friendlyAppName } from './app-name';
 
@@ -14,6 +18,8 @@ export type DictationOverlayModel =
       readonly label: string;
       readonly announcement: string;
       readonly urgent: false;
+      /** `release`: letting go of the held shortcut stops; `press`: the next press stops. */
+      readonly stop: 'release' | 'press';
     }
   | {
       readonly kind: 'transcribing' | 'typed' | 'error';
@@ -66,10 +72,11 @@ export function dictationErrorText(
   return t(ERRORS[reason]);
 }
 
-/** Null while idle: the overlay draws nothing. */
+/** Null while idle: the overlay draws nothing. `hold` says how the running dictation stops. */
 export function dictationOverlayModel(
   state: DictationStateDto,
   t: Translate,
+  hold?: DictationHoldDto,
 ): DictationOverlayModel | null {
   switch (state.status) {
     case 'idle':
@@ -82,6 +89,7 @@ export function dictationOverlayModel(
         label: t('Ui_DictationListening'),
         announcement: t(LISTENING[state.source]),
         urgent: false,
+        stop: hold === 'held' ? 'release' : 'press',
       };
     case 'transcribing': {
       const label = t('Ui_DictationTranscribing');

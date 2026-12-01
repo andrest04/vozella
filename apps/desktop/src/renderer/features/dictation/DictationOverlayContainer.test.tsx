@@ -8,12 +8,17 @@ import { installVozella, type VozellaMock } from '../../test-support/vozella-moc
 import { DictationOverlayContainer } from './DictationOverlayContainer';
 import type { DictationSoundPlayer } from './dictation-sounds';
 
-const status = (state: DictationStatusDto['state']): DictationStatusDto => ({
+const status = (
+  state: DictationStatusDto['state'],
+  hold?: DictationStatusDto['hold'],
+): DictationStatusDto => ({
   state,
   shortcut: { status: 'registered', accelerator: 'CommandOrControl+Shift+Space' },
+  ...(hold ? { hold } : {}),
 });
 
-const listening = (level = 0.2) => status({ status: 'listening', source: 'mic', level });
+const listening = (level = 0.2, hold: DictationStatusDto['hold'] = 'latched') =>
+  status({ status: 'listening', source: 'mic', level }, hold);
 
 function setup(initial: DictationStatusDto, soundsOn = true) {
   const vozella: VozellaMock = installVozella({
@@ -66,6 +71,16 @@ describe('DictationOverlayContainer', () => {
     emit(listening(0.9));
     expect(politeRegion().textContent).toBe(announced);
     expect(alertRegion()).toHaveTextContent('');
+  });
+
+  it('says to let go while the shortcut is held, and to press it once it keeps listening', async () => {
+    const { emit } = setup(listening(0.2, 'held'));
+    expect(await screen.findByText('Release to stop')).toBeInTheDocument();
+    expect(capsule()).not.toHaveTextContent(/Stop\s*Ctrl/);
+    expect(capsule()).toHaveTextContent(/Cancel\s*Esc/);
+    emit(listening(0.4, 'latched'));
+    expect(capsule()).toHaveTextContent(/Stop\s*Ctrl\s*\+\s*Shift\s*\+\s*Space/);
+    expect(screen.queryByText('Release to stop')).toBeNull();
   });
 
   it('hides the visible capsule from screen readers, which hear the live regions instead', async () => {

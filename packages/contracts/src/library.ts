@@ -316,6 +316,8 @@ export const appSettingsSchema = z.object({
   dictationMicrophoneDeviceId: z.string().nullable(),
   /** Start and stop sounds while dictating. On by default. */
   dictationSoundsEnabled: z.boolean(),
+  /** How the shortcut works: `hold-or-tap` or `toggle`; null or unknown is `hold-or-tap`. */
+  dictationActivation: z.string().nullable(),
 });
 export type AppSettingsDto = z.infer<typeof appSettingsSchema>;
 

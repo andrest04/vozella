@@ -78,6 +78,11 @@ export interface AppSettings {
   readonly dictationMicrophoneDeviceId: string | null;
   /** Start and stop sounds while dictating. On by default. */
   readonly dictationSoundsEnabled: boolean;
+  /**
+   * How the shortcut starts and stops a dictation: `hold-or-tap` or `toggle`; null or unknown is
+   * `hold-or-tap`. Read it through `resolveDictationActivation`.
+   */
+  readonly dictationActivation: string | null;
 }
 
 type Kind = 'string' | 'bool-true' | 'bool-false' | 'number';
@@ -126,6 +131,7 @@ const FIELDS: readonly (readonly [keyof AppSettings, Kind])[] = [
   ['dictationAppName', 'string'],
   ['dictationMicrophoneDeviceId', 'string'],
   ['dictationSoundsEnabled', 'bool-true'],
+  ['dictationActivation', 'string'],
 ];
 
 /**
@@ -144,6 +150,7 @@ const OMITTED_WHEN_NULL: ReadonlySet<string> = new Set([
   'dictationAppExePath',
   'dictationAppName',
   'dictationMicrophoneDeviceId',
+  'dictationActivation',
 ]);
 
 /** Later boolean additions, written only while they are on, for the same reason. */
@@ -412,6 +419,19 @@ export type DictationSource = (typeof DICTATION_SOURCES)[number];
 /** What dictation captures; an unset or unknown value is the microphone. */
 export const resolveDictationSource = (s: Pick<AppSettings, 'dictationSource'>): DictationSource =>
   DICTATION_SOURCES.find((source) => source === s.dictationSource) ?? 'mic';
+
+/**
+ * `hold-or-tap`: hold the shortcut to listen and let go to stop; a quick tap keeps listening until
+ * the next press. `toggle`: one press starts, the next one stops.
+ */
+export const DICTATION_ACTIVATIONS = ['hold-or-tap', 'toggle'] as const;
+export type DictationActivation = (typeof DICTATION_ACTIVATIONS)[number];
+
+/** How the shortcut works; an unset or unknown value is `hold-or-tap`. */
+export const resolveDictationActivation = (
+  s: Pick<AppSettings, 'dictationActivation'>,
+): DictationActivation =>
+  DICTATION_ACTIVATIONS.find((activation) => activation === s.dictationActivation) ?? 'hold-or-tap';
 
 /** The chosen microphone's device id; null is the system default device. */
 export const resolveDictationMicrophoneDeviceId = (

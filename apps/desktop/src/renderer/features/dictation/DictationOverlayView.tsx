@@ -15,7 +15,10 @@ const SOURCE_ICONS: Readonly<Record<SourceKind, LucideIcon>> = {
 const TRANSCRIBING_LEVEL = 30;
 
 export interface DictationOverlayLabels {
+  /** Beside the shortcut's key caps, once a press stops the dictation. */
   readonly stop: string;
+  /** While the shortcut is held down, letting go stops the dictation. */
+  readonly release: string;
   readonly cancel: string;
 }
 
@@ -74,7 +77,11 @@ export function DictationOverlayView({
           <span className="min-w-0 font-medium">{model.label}</span>
           {model.kind === 'listening' ? (
             <span className="inline-flex shrink-0 items-center gap-4 border-l border-hairline pl-4 text-caption text-ink-muted">
-              <ShortcutHint label={labels.stop} chords={[stopKeys]} onInk={false} />
+              {model.stop === 'release' ? (
+                <span>{labels.release}</span>
+              ) : (
+                <ShortcutHint label={labels.stop} chords={[stopKeys]} onInk={false} />
+              )}
               <ShortcutHint label={labels.cancel} chords={[['Esc']]} onInk={false} />
             </span>
           ) : null}
