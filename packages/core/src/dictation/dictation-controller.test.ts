@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CancelSignal } from '../cancel';
-import type { ForegroundTarget, TextInjectorPort, TypeTextResult } from '../cursor-typing';
+import type { ForegroundTarget, TextInjectorPort, TypeTextResult } from './text-injector';
 import { InMemorySettingsStore } from '../library/in-memory-library';
 import type { AppSettings } from '../library/settings';
 import {

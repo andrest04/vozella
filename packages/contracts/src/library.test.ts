@@ -191,23 +191,11 @@ describe('library contracts', () => {
     );
   });
 
-  it('a settings patch can turn type at cursor off, pick its shortcut and its source', () => {
-    const patch = {
-      cursorTypingEnabled: false,
-      cursorTypingShortcut: 'CommandOrControl+Alt+Space',
-      cursorTypingSource: 'all',
-    };
-    expect(settingsUpdate.input.safeParse({ patch }).success).toBe(true);
-    // Back to the default shortcut and source.
-    expect(
-      settingsUpdate.input.safeParse({
-        patch: { cursorTypingShortcut: null, cursorTypingSource: null },
-      }).success,
-    ).toBe(true);
-    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingEnabled: null } }).success).toBe(
+  it('a settings patch no longer takes the removed type at cursor fields', () => {
+    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingEnabled: false } }).success).toBe(
       false,
     );
-    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingShortcut: 5 } }).success).toBe(
+    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingShortcut: 'F9' } }).success).toBe(
       false,
     );
   });

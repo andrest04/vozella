@@ -211,6 +211,6 @@ describe('composeDictation', () => {
   it('names a saved patch that touches its settings', () => {
     expect(changesDictation({ dictationShortcut: 'F9' })).toBe(true);
     expect(changesDictation({ dictationEnabled: false })).toBe(true);
-    expect(changesDictation({ cursorTypingShortcut: 'F9' })).toBe(false);
+    expect(changesDictation({ uiLanguage: 'en' })).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ export interface ComposeDictationDeps {
   /** The audio worker host: dictation opens its own single-source capture on it. */
   readonly audio: DictationAudioHost;
   readonly transcription: Pick<TranscriptionController, 'dictationSpeech'>;
-  /** The same injector as type at cursor: the native one, or the fake in the fake native build. */
+  /** The injector (`dictationInjector`): the native one, or the fake in the fake native build. */
   readonly injector: TextInjectorPort;
   readonly settings: Pick<SettingsStore, 'load'>;
   /** Electron's `globalShortcut` in the app. */

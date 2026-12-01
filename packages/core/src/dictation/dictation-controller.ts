@@ -5,7 +5,7 @@ import {
   type FieldHoldReason,
   type ForegroundTarget,
   type TextInjectorPort,
-} from '../cursor-typing/text-injector';
+} from './text-injector';
 import type { SettingsStore } from '../library/ports';
 import {
   DictationCaptureError,

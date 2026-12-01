@@ -143,7 +143,6 @@ describe('DictationShortcuts: the shortcut', () => {
     const { controller, shortcuts } = await setup();
     expect([...shortcuts.held.keys()]).toEqual([DEFAULT]);
     expect(controller.status().shortcut).toEqual({ status: 'registered', accelerator: DEFAULT });
-    expect(controller.heldAccelerators()).toEqual([DEFAULT]);
   });
 
   it('holds nothing while dictation is off, and takes it when turned on', async () => {
@@ -176,7 +175,7 @@ describe('DictationShortcuts: the shortcut', () => {
       status: 'unavailable',
       accelerator: 'F9',
     });
-    expect(refused.controller.heldAccelerators()).toEqual([]);
+    expect(refused.shortcuts.held.size).toBe(0);
     const invalid = await setup();
     invalid.shortcuts.throws = true;
     await invalid.store.update({ dictationShortcut: 'Nope+' });

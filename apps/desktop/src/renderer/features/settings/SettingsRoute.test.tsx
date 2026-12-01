@@ -1387,7 +1387,7 @@ describe('Settings tabs', () => {
       'SettingsTab-general',
     ]);
     expect(selectedTab()).toBe('Recording');
-    expect(sections()).toEqual(['Microphone', 'Type at cursor', 'Call detection']);
+    expect(sections()).toEqual(['Microphone', 'Call detection']);
   });
 
   it.each([
@@ -1395,7 +1395,7 @@ describe('Settings tabs', () => {
     ['Summaries & AI', ['Summary provider']],
     ['Dictation', ['Dictation']],
     ['General', ['Appearance', 'Language', 'Startup', 'Data', 'About']],
-    ['Recording', ['Microphone', 'Type at cursor', 'Call detection']],
+    ['Recording', ['Microphone', 'Call detection']],
   ])('the %s tab shows only its sections, in lifecycle order', async (name, wanted) => {
     install(handlers);
     mount('en', name === 'Recording' ? 'general' : 'recording');
@@ -1531,7 +1531,7 @@ describe('Settings tabs', () => {
     visit();
     await openRow('Codex CLI');
     await userEvent.click(screen.getByRole('tab', { name: 'Recording' }));
-    expect(sections()).toEqual(['Microphone', 'Type at cursor', 'Call detection']);
+    expect(sections()).toEqual(['Microphone', 'Call detection']);
   });
 });
 

@@ -62,14 +62,8 @@ export interface AppSettings {
    * start. Off by default; the main process mirrors it into the OS login items.
    */
   readonly openAtLogin: boolean;
-  /** Type at cursor is offered while recording. On by default; read the others through resolvers. */
-  readonly cursorTypingEnabled: boolean;
-  /** The Electron accelerator that arms type at cursor; null or blank is the default. */
-  readonly cursorTypingShortcut: string | null;
-  /** `others` or `all`; null or unknown is `others`. */
-  readonly cursorTypingSource: string | null;
   /**
-   * Dictation (speak into any app's focused field) is offered. On by default. It replaces type at
+   * Dictation (speak into any app's focused field) is offered. On by default. It replaced type at
    * cursor: a file that turned that off or chose its shortcut carries both over (see `readSettings`).
    */
   readonly dictationEnabled: boolean;
@@ -125,9 +119,6 @@ const FIELDS: readonly (readonly [keyof AppSettings, Kind])[] = [
   ['cloudTranscriptionModelId', 'string'],
   ['customNoteTemplate', 'string'],
   ['openAtLogin', 'bool-false'],
-  ['cursorTypingEnabled', 'bool-true'],
-  ['cursorTypingShortcut', 'string'],
-  ['cursorTypingSource', 'string'],
   ['dictationEnabled', 'bool-true'],
   ['dictationShortcut', 'string'],
   ['dictationSource', 'string'],
@@ -148,8 +139,6 @@ const OMITTED_WHEN_NULL: ReadonlySet<string> = new Set([
   'transcriptionEngine',
   'cloudTranscriptionModelId',
   'customNoteTemplate',
-  'cursorTypingShortcut',
-  'cursorTypingSource',
   'dictationShortcut',
   'dictationSource',
   'dictationAppExePath',
@@ -162,15 +151,14 @@ const OMITTED_WHEN_FALSE: ReadonlySet<string> = new Set(['openAtLogin']);
 
 /** Later boolean additions that default to on, written only while they are off. */
 const OMITTED_WHEN_TRUE: ReadonlySet<string> = new Set([
-  'cursorTypingEnabled',
   'dictationEnabled',
   'dictationSoundsEnabled',
 ]);
 
 /**
- * Dictation replaced type at cursor. A dictation field missing from the file takes the type at cursor
- * value the user chose (turned off, or a shortcut of their own). The old key is read from the raw
- * document, so the carry-over keeps working once type at cursor leaves `FIELDS`.
+ * Dictation replaced type at cursor, which is gone. A dictation field missing from the file takes
+ * the type at cursor value the user chose (turned off, or a shortcut of their own). The old keys are
+ * no settings any more: they stay in the file as unknown keys and are read from the raw document.
  */
 const CARRIED_FROM_TYPE_AT_CURSOR: readonly {
   readonly field: keyof AppSettings;
@@ -403,25 +391,6 @@ export function resolveLiveQuestionsMode(
   if (chosen !== undefined) return chosen;
   return isRemoteProvider(s.selectedSummaryProvider) ? 'rules+ai' : 'rules';
 }
-
-/** Ctrl+Alt+Space: rarely bound by other apps, and pressed with one hand. */
-export const DEFAULT_CURSOR_TYPING_SHORTCUT = 'CommandOrControl+Alt+Space';
-
-/** The accelerator that arms type at cursor, trimmed; blank is the default. */
-export const resolveCursorTypingShortcut = (
-  s: Pick<AppSettings, 'cursorTypingShortcut'>,
-): string =>
-  blank(s.cursorTypingShortcut)
-    ? DEFAULT_CURSOR_TYPING_SHORTCUT
-    : (s.cursorTypingShortcut ?? DEFAULT_CURSOR_TYPING_SHORTCUT).trim();
-
-export const CURSOR_TYPING_SOURCES = ['others', 'all'] as const;
-
-/** Which lines type at cursor types; an unset or unknown value is only the other participants. */
-export const resolveCursorTypingSource = (
-  s: Pick<AppSettings, 'cursorTypingSource'>,
-): (typeof CURSOR_TYPING_SOURCES)[number] =>
-  CURSOR_TYPING_SOURCES.find((source) => source === s.cursorTypingSource) ?? 'others';
 
 /**
  * Ctrl+Shift+Space: one hand, no Vozella shortcut uses it, and no Ctrl+Alt, because Windows reads

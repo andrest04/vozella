@@ -11,8 +11,8 @@ import {
 } from './launch';
 
 // Dictation on the fake native build, with no recording running. The injector is the fake one
-// aimed at a fake Notepad; the type at cursor probe (`__vozellaCursorTypingProbe`, main process)
-// reads what it typed and moves its foreground window, since both features share the injector.
+// aimed at a fake Notepad; the injector probe (`__vozellaDictationProbe`, main process) reads
+// what it typed and moves its foreground window.
 // A test-mode run keeps the dictation shortcut and Esc in memory, never with Windows: the probe
 // `__vozellaDictationShortcutProbe` lists what is held and presses it the way Windows would.
 // Presses go through `dictation.toggle`, the same path as the shortcut.
@@ -74,7 +74,7 @@ test.afterAll(async () => {
 
 async function typed(): Promise<string[]> {
   return launched.app.evaluate(() => {
-    const probe = (globalThis as unknown as Record<string, unknown>).__vozellaCursorTypingProbe as
+    const probe = (globalThis as unknown as Record<string, unknown>).__vozellaDictationProbe as
       { typed: () => string[] } | undefined;
     if (!probe) throw new Error('no injector probe: not a test-mode fake native build');
     return probe.typed();
@@ -83,7 +83,7 @@ async function typed(): Promise<string[]> {
 
 async function clearTyped(): Promise<void> {
   await launched.app.evaluate(() => {
-    const probe = (globalThis as unknown as Record<string, unknown>).__vozellaCursorTypingProbe as {
+    const probe = (globalThis as unknown as Record<string, unknown>).__vozellaDictationProbe as {
       clearTyped: () => void;
     };
     probe.clearTyped();
@@ -92,7 +92,7 @@ async function clearTyped(): Promise<void> {
 
 async function setForeground(foreground: FakeForeground): Promise<void> {
   await launched.app.evaluate((_electron, name) => {
-    const probe = (globalThis as unknown as Record<string, unknown>).__vozellaCursorTypingProbe as {
+    const probe = (globalThis as unknown as Record<string, unknown>).__vozellaDictationProbe as {
       setForeground: (foreground: string) => void;
     };
     probe.setForeground(name);

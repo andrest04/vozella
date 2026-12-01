@@ -1,18 +1,14 @@
 import type { TextInjectorPort } from '@vozella/core';
 import { FAKE_NOTEPAD_TARGET, FakeTextInjector } from '@vozella/platform';
 import { describe, expect, it } from 'vitest';
-import {
-  CURSOR_TYPING_PROBE_KEY,
-  installCursorTypingProbe,
-  type FakeForeground,
-} from './cursor-typing-probe';
+import { DICTATION_PROBE_KEY, installDictationProbe, type FakeForeground } from './dictation-probe';
 
-describe('installCursorTypingProbe', () => {
+describe('installDictationProbe', () => {
   it('exposes what the fake injector typed, as a copy, and can forget it', () => {
     const injector = new FakeTextInjector();
     const host: Record<string, unknown> = {};
-    const probe = installCursorTypingProbe(injector, host);
-    expect(host[CURSOR_TYPING_PROBE_KEY]).toBe(probe);
+    const probe = installDictationProbe(injector, host);
+    expect(host[DICTATION_PROBE_KEY]).toBe(probe);
 
     injector.typeText('first');
     injector.typeText(' second');
@@ -28,7 +24,7 @@ describe('installCursorTypingProbe', () => {
 
   it('puts each fake window in the foreground', () => {
     const injector = new FakeTextInjector();
-    const probe = installCursorTypingProbe(injector, {});
+    const probe = installDictationProbe(injector, {});
 
     probe?.setForeground('none');
     expect(injector.foregroundTarget()).toBeNull();
@@ -45,7 +41,7 @@ describe('installCursorTypingProbe', () => {
   });
 
   it('refuses a foreground it does not know', () => {
-    const probe = installCursorTypingProbe(new FakeTextInjector(), {});
+    const probe = installDictationProbe(new FakeTextInjector(), {});
     expect(() => {
       probe?.setForeground('toString' as FakeForeground);
     }).toThrow(/unknown fake foreground/);
@@ -57,7 +53,7 @@ describe('installCursorTypingProbe', () => {
       typeText: () => ({ sent: 0, expected: 0 }),
     };
     const host: Record<string, unknown> = {};
-    expect(installCursorTypingProbe(real, host)).toBeUndefined();
+    expect(installDictationProbe(real, host)).toBeUndefined();
     expect(host).toEqual({});
   });
 });

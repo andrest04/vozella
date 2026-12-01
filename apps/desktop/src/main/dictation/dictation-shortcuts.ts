@@ -121,11 +121,6 @@ export class DictationShortcuts {
     return { entries: [...this.deps.session.history()] };
   }
 
-  /** The accelerators held now, so another feature does not take the same one. */
-  heldAccelerators(): readonly string[] {
-    return this.held === null ? [] : [this.held];
-  }
-
   /** The shortcut, and the `dictation.toggle` command. Does not wait for the dictation. */
   toggle(): void {
     if (this.disposed) return;
