@@ -4,13 +4,18 @@ import {
   splitCommittedLines,
 } from '../transcription/committed-line';
 import type { LineSource } from '../transcription/line-source';
-import type { ForegroundTarget, TextInjectorPort } from './text-injector';
+import {
+  fieldHoldReason,
+  typingRefusal,
+  type TextInjectorPort,
+  type TypingRefusal,
+} from './text-injector';
 
 /** Which committed lines are typed: only the other participants, or every line. */
 export type CursorTypingSource = 'others' | 'all';
 
 /** Why arming was refused: there is nothing safe to type into. */
-export type CursorTypingRefusal = 'no-target' | 'own-window' | 'blocked';
+export type CursorTypingRefusal = TypingRefusal;
 
 /** Why typing is on hold while armed; queued lines wait, except the cut-off one. */
 export type CursorTypingPauseReason = 'focus-changed' | 'own-window' | 'blocked' | 'interrupted';
@@ -117,9 +122,8 @@ export class CursorTyper {
    */
   arm(source: CursorTypingSource): CursorTypingArmResult {
     const target = this.deps.injector.foregroundTarget();
-    if (target === null) return { ok: false, reason: 'no-target' };
-    if (target.isOwnProcess) return { ok: false, reason: 'own-window' };
-    if (target.blocked) return { ok: false, reason: 'blocked' };
+    const refusal = typingRefusal(target);
+    if (refusal !== null || target === null) return { ok: false, reason: refusal ?? 'no-target' };
     this.clearWork();
     this.arming = {
       source,
@@ -186,7 +190,7 @@ export class CursorTyper {
   private drain(): void {
     while (this.arming !== null && this.cancelRetry === null && this.queue.length > 0) {
       const target = this.deps.injector.foregroundTarget();
-      const hold = this.holdReason(this.arming, target);
+      const hold = fieldHoldReason(this.arming, target);
       if (hold !== null) {
         this.pause(hold);
         this.retryAfter(CURSOR_TYPING_PAUSED_RETRY_MS);
@@ -204,24 +208,6 @@ export class CursorTyper {
       }
       this.resume();
     }
-  }
-
-  private holdReason(
-    arming: Arming,
-    target: ForegroundTarget | null,
-  ): Exclude<CursorTypingPauseReason, 'interrupted'> | null {
-    if (target === null) return 'focus-changed';
-    if (target.isOwnProcess) return 'own-window';
-    if (target.windowHandle !== arming.windowHandle) return 'focus-changed';
-    if (
-      arming.focusHandle !== null &&
-      target.focusHandle !== null &&
-      target.focusHandle !== arming.focusHandle
-    ) {
-      return 'focus-changed';
-    }
-    if (target.blocked) return 'blocked';
-    return null;
   }
 
   /** False when the line was cut off or failed; it is dropped, never retyped. */

@@ -28,6 +28,48 @@ export interface TypeTextResult {
   readonly expected: number;
 }
 
+/** Why there is nothing safe to type into: no window, this app's own, or an elevated one. */
+export type TypingRefusal = 'no-target' | 'own-window' | 'blocked';
+
+/** The refusal for a target about to be typed into, or null when it can be. */
+export function typingRefusal(target: ForegroundTarget | null): TypingRefusal | null {
+  if (target === null) return 'no-target';
+  if (target.isOwnProcess) return 'own-window';
+  if (target.blocked) return 'blocked';
+  return null;
+}
+
+/** The field typing was aimed at: its window and, when reported, its focused control. */
+export interface TypingField {
+  readonly windowHandle: number;
+  readonly focusHandle: number | null;
+}
+
+/** Why typing must wait: keys would land somewhere other than the field it was aimed at. */
+export type FieldHoldReason = 'focus-changed' | 'own-window' | 'blocked';
+
+/**
+ * Null when `current` is still the field typing was aimed at; otherwise why it is not. The
+ * control is compared only when both sides report one.
+ */
+export function fieldHoldReason(
+  field: TypingField,
+  current: ForegroundTarget | null,
+): FieldHoldReason | null {
+  if (current === null) return 'focus-changed';
+  if (current.isOwnProcess) return 'own-window';
+  if (current.windowHandle !== field.windowHandle) return 'focus-changed';
+  if (
+    field.focusHandle !== null &&
+    current.focusHandle !== null &&
+    current.focusHandle !== field.focusHandle
+  ) {
+    return 'focus-changed';
+  }
+  if (current.blocked) return 'blocked';
+  return null;
+}
+
 /** Types text into the focused field of another app. Never uses the clipboard. */
 export interface TextInjectorPort {
   /** Null when no window is in the foreground. */

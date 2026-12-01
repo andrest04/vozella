@@ -3,6 +3,7 @@ import { defineRequest } from './channel';
 import * as audio from './audio';
 import * as chat from './chat';
 import * as cursorTyping from './cursor-typing';
+import * as dictation from './dictation';
 import * as library from './library';
 import * as liveCopilot from './live-copilot';
 import * as meetingPrompt from './meeting-prompt';
@@ -223,6 +224,10 @@ export const requestChannels = {
   [updates.updatesCheck.name]: updates.updatesCheck,
   [cursorTyping.cursorTypingGetState.name]: cursorTyping.cursorTypingGetState,
   [cursorTyping.cursorTypingToggle.name]: cursorTyping.cursorTypingToggle,
+  [dictation.dictationGetStatus.name]: dictation.dictationGetStatus,
+  [dictation.dictationGetHistory.name]: dictation.dictationGetHistory,
+  [dictation.dictationToggle.name]: dictation.dictationToggle,
+  [dictation.dictationCancel.name]: dictation.dictationCancel,
 } as const;
 
 export const eventChannels = {
@@ -264,6 +269,8 @@ export const eventChannels = {
   [chat.chatThreadsChanged.name]: chat.chatThreadsChanged,
   [updates.updatesStateChanged.name]: updates.updatesStateChanged,
   [cursorTyping.cursorTypingStateChanged.name]: cursorTyping.cursorTypingStateChanged,
+  [dictation.dictationStateChanged.name]: dictation.dictationStateChanged,
+  [dictation.dictationHistoryChanged.name]: dictation.dictationHistoryChanged,
 } as const;
 
 export type RequestChannels = typeof requestChannels;

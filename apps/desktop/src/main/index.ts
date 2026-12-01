@@ -85,6 +85,13 @@ import {
 } from './cursor-typing/compose-cursor-typing';
 import type { CursorTypingController } from './cursor-typing/cursor-typing-controller';
 import { installCursorTypingProbe } from './cursor-typing/cursor-typing-probe';
+import {
+  changesDictation,
+  composeDictation,
+  refreshDictationSettings,
+} from './dictation/compose-dictation';
+import type { DictationShortcuts } from './dictation/dictation-shortcuts';
+import { excludingAccelerators } from './dictation/shortcut-arbiter';
 import { composeProjects } from './projects/compose-projects';
 import { composeSettings } from './settings/compose-settings';
 import { composeSummaries } from './summaries/compose-summaries';
@@ -227,6 +234,8 @@ function main(): void {
   let pill: PillController | undefined;
   /** Type at cursor; made with the transcription, it follows the recording state. */
   let cursorTyping: CursorTypingController | undefined;
+  /** Dictation; made with the transcription, its shortcut is held whenever it is on. */
+  let dictation: DictationShortcuts | undefined;
   /** File dialogs parented to the main window while it exists. */
   const dialogs = windowDialogs(() => mainWindow);
   /** Every request channel checks its sender against the app's own windows first. */
@@ -673,6 +682,9 @@ function main(): void {
           if (cursorTyping && changesCursorTyping(patch)) {
             refreshCursorTypingSettings(cursorTyping, logger.child('cursor-typing'));
           }
+          if (dictation && changesDictation(patch)) {
+            refreshDictationSettings(dictation, logger.child('dictation'));
+          }
         },
       });
 
@@ -856,7 +868,9 @@ function main(): void {
           }).textInjector,
         transcription: transcriptionController,
         settings: library.settings,
-        shortcuts: globalShortcut,
+        // Dictation replaces type at cursor: on an equal shortcut dictation keeps it and type at
+        // cursor reports `unavailable`.
+        shortcuts: excludingAccelerators(globalShortcut, () => dictation?.heldAccelerators() ?? []),
         broadcast,
         logger: logger.child('cursor-typing'),
         server: ipcServer,
@@ -865,6 +879,22 @@ function main(): void {
       cursorTyping = composedCursorTyping.controller;
       // Test mode only: the e2e reads what the fake injector typed and moves its foreground.
       if (mode === 'test') installCursorTypingProbe(composedCursorTyping.injector);
+
+      // Dictation: the global shortcut, held whenever dictation is on (no recording needed),
+      // captures the chosen source and types the text into the field in front. It shares the
+      // injector, so the fake native build's probe sees what both features type.
+      dictation = composeDictation({
+        audio,
+        transcription: transcriptionController,
+        injector: composedCursorTyping.injector,
+        settings: library.settings,
+        shortcuts: globalShortcut,
+        clipsDirectory: path.join(library.paths.rootDirectory, 'Dictation'),
+        broadcast,
+        logger: logger.child('dictation'),
+        server: ipcServer,
+        stopOnExit,
+      });
 
       // Recording: the service owns a take from Record to the saved summary.
       const liveAsk = new LiveAsk({
