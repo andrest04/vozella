@@ -260,11 +260,14 @@ describe('AiPanel scope chip', () => {
     expect(screen.queryByTestId('LiveQuestionCard')).toBeNull();
     expect(screen.getByTestId('LiveQuestionAnnouncement').textContent).toBe('');
     await openFromLauncher();
-    const card = within(panel()).getByRole('region', { name: 'Question detected' });
+    // On a slow runner the card can mount after the panel reports open; wait instead of reading once.
+    const card = await within(panel()).findByRole('region', { name: 'Question detected' });
     expect(within(card).getByTestId('LiveQuestionBody').textContent).toBe('What is the budget?');
-    expect(screen.getByTestId('LiveQuestionAnnouncement').textContent).toBe(
-      'Question detected: What is the budget?',
-    );
+    await waitFor(() => {
+      expect(screen.getByTestId('LiveQuestionAnnouncement').textContent).toBe(
+        'Question detected: What is the budget?',
+      );
+    });
   });
 
   it('shows the meeting title, and the plain label when the meeting is gone', async () => {
