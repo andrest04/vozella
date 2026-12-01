@@ -367,7 +367,6 @@
   "Ui_ApiGeminiName": "Google Gemini",
   "Ui_ApiGroqName": "Groq",
   "Ui_ApiOpenAiCompatibleName": "OpenAI-compatible",
-  "Ui_DeepgramName": "Deepgram",
   "Ui_ElevenLabsName": "ElevenLabs",
   "Ui_ApiKeyMissing": "{0} needs your API key. Add it in Settings.",
   "Ui_ApiKeyInvalid": "{0} did not accept your API key. Check it in Settings.",

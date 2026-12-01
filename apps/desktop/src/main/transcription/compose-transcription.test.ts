@@ -134,21 +134,21 @@ describe('composeTranscription: the key of a transcription-only provider', () =>
   it('saves it in the app key store, where the engine status reads it', async () => {
     const apiKeys: ApiKeyStore = new FakeApiKeyStore();
     const call = composeWithHandlers({ apiKeys });
-    expect(await call('transcription.setProviderKey', { kind: 'Deepgram', key: 'dg-key' })).toEqual(
-      {
-        ok: true,
-        value: { status: 'saved', keySet: true },
-      },
-    );
-    expect(await apiKeys.get('Deepgram')).toBe('dg-key');
+    expect(
+      await call('transcription.setProviderKey', { kind: 'ElevenLabs', key: 'xi-key' }),
+    ).toEqual({
+      ok: true,
+      value: { status: 'saved', keySet: true },
+    });
+    expect(await apiKeys.get('ElevenLabs')).toBe('xi-key');
   });
 
   it('fake native: Verify answers without opening a connection', async () => {
     const fake = new FakeFetch({ networkError: true });
     const apiKeys: ApiKeyStore = new FakeApiKeyStore();
-    await apiKeys.set('Deepgram', 'dg-key');
+    await apiKeys.set('ElevenLabs', 'xi-key');
     const call = composeWithHandlers({ apiKeys, fakeNative: true, fetch: fake.fetch });
-    expect(await call('transcription.verifyProviderKey', { kind: 'Deepgram' })).toEqual({
+    expect(await call('transcription.verifyProviderKey', { kind: 'ElevenLabs' })).toEqual({
       ok: true,
       value: { status: 'verified' },
     });
@@ -158,15 +158,15 @@ describe('composeTranscription: the key of a transcription-only provider', () =>
   it('the app: Verify asks the provider with the stored key', async () => {
     const fake = new FakeFetch({ status: 401 });
     const apiKeys: ApiKeyStore = new FakeApiKeyStore();
-    await apiKeys.set('Deepgram', 'dg-stored-key');
+    await apiKeys.set('ElevenLabs', 'xi-stored-key');
     const call = composeWithHandlers({ apiKeys, fakeNative: false, fetch: fake.fetch });
-    expect(await call('transcription.verifyProviderKey', { kind: 'Deepgram' })).toEqual({
+    expect(await call('transcription.verifyProviderKey', { kind: 'ElevenLabs' })).toEqual({
       ok: true,
       value: { status: 'failed', errorKey: 'Ui_ApiKeyInvalid' },
     });
     expect(fake.calls[0]).toMatchObject({
-      url: 'https://api.deepgram.com/v1/projects',
-      headers: { authorization: 'Token dg-stored-key' },
+      url: 'https://api.elevenlabs.io/v1/single-use-token/realtime_scribe',
+      headers: { 'xi-api-key': 'xi-stored-key' },
     });
   });
 });

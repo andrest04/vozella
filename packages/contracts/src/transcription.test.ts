@@ -13,12 +13,12 @@ import {
 
 describe('the transcription engine kinds', () => {
   it('lists the local engine, then the cloud kinds', () => {
-    expect(cloudTranscriptionKindSchema.options).toEqual(['Deepgram', 'ElevenLabs']);
-    expect(transcriptionEngineKindSchema.options).toEqual(['Local', 'Deepgram', 'ElevenLabs']);
+    expect(cloudTranscriptionKindSchema.options).toEqual(['ElevenLabs']);
+    expect(transcriptionEngineKindSchema.options).toEqual(['Local', 'ElevenLabs']);
   });
 
   it('keeps the transcription-only providers out of the API engine kinds', () => {
-    expect(transcriptionProviderKindSchema.options).toEqual(['Deepgram', 'ElevenLabs']);
+    expect(transcriptionProviderKindSchema.options).toEqual(['ElevenLabs']);
     for (const kind of transcriptionProviderKindSchema.options) {
       expect(apiProviderKindSchema.options as readonly string[]).not.toContain(kind);
       // The key of a transcription-only provider never travels on the API engine channel.
@@ -54,17 +54,16 @@ describe('the key channels of the transcription-only providers', () => {
 
   it('take a transcription-only provider and nothing else', () => {
     expect(
-      transcriptionSetProviderKey.input.safeParse({ kind: 'Deepgram', key: 'dg-test' }).success,
-    ).toBe(true);
-    expect(transcriptionClearProviderKey.input.safeParse({ kind: 'Deepgram' }).success).toBe(true);
-    expect(transcriptionVerifyProviderKey.input.safeParse({ kind: 'Deepgram' }).success).toBe(true);
-    expect(
       transcriptionSetProviderKey.input.safeParse({ kind: 'ElevenLabs', key: 'xi-test' }).success,
     ).toBe(true);
+    expect(transcriptionClearProviderKey.input.safeParse({ kind: 'ElevenLabs' }).success).toBe(
+      true,
+    );
     expect(transcriptionVerifyProviderKey.input.safeParse({ kind: 'ElevenLabs' }).success).toBe(
       true,
     );
-    for (const kind of ['Groq', 'OpenAi', 'Local', 'deepgram', 'elevenlabs']) {
+    // The removed providers (Groq, OpenAI and Deepgram transcription) are not taken either.
+    for (const kind of ['Groq', 'OpenAi', 'Deepgram', 'Local', 'deepgram', 'elevenlabs']) {
       expect(transcriptionSetProviderKey.input.safeParse({ kind, key: 'k' }).success).toBe(false);
       expect(transcriptionClearProviderKey.input.safeParse({ kind }).success).toBe(false);
       expect(transcriptionVerifyProviderKey.input.safeParse({ kind }).success).toBe(false);
@@ -73,12 +72,12 @@ describe('the key channels of the transcription-only providers', () => {
 
   it('bound the key and never carry it back', () => {
     expect(
-      transcriptionSetProviderKey.input.safeParse({ kind: 'Deepgram', key: 'x'.repeat(2001) })
+      transcriptionSetProviderKey.input.safeParse({ kind: 'ElevenLabs', key: 'x'.repeat(2001) })
         .success,
     ).toBe(false);
     // Verify checks the saved key: none travels with the request.
     expect(
-      transcriptionVerifyProviderKey.input.safeParse({ kind: 'Deepgram', key: 'k' }).success,
+      transcriptionVerifyProviderKey.input.safeParse({ kind: 'ElevenLabs', key: 'k' }).success,
     ).toBe(false);
     expect(
       transcriptionSetProviderKey.output.safeParse({ status: 'saved', keySet: true }).success,

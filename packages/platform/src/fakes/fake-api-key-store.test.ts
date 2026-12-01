@@ -15,12 +15,12 @@ describe('FakeApiKeyStore', () => {
 
 describe('FakeApiKeyStore with a transcription-only provider', () => {
   it('holds the key of every kind the key store takes', async () => {
-    const store = new FakeApiKeyStore({ Deepgram: 'd', Groq: 'g' });
-    expect(await store.get('Deepgram')).toBe('d');
-    await store.set('Deepgram', ' d2 ');
-    expect(await store.get('Deepgram')).toBe('d2');
-    await store.delete('Deepgram');
-    expect(await store.has('Deepgram')).toBe(false);
+    const store = new FakeApiKeyStore({ ElevenLabs: 'x', Groq: 'g' });
+    expect(await store.get('ElevenLabs')).toBe('x');
+    await store.set('ElevenLabs', ' x2 ');
+    expect(await store.get('ElevenLabs')).toBe('x2');
+    await store.delete('ElevenLabs');
+    expect(await store.has('ElevenLabs')).toBe(false);
     expect(await store.get('Groq')).toBe('g');
   });
 });

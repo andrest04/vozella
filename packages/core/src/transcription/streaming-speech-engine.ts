@@ -35,7 +35,7 @@ export const STREAMING_OPEN_TIMEOUT_MS = 15_000;
  * A session that ends cleanly after `finish` may stop this far short of the audio it was sent and
  * still count as having answered for all of it: providers round their clock, and the last few
  * milliseconds hold no word. A larger shortfall is audio nobody listened to, so it counts as lost
- * and the pass after Stop runs. Deepgram confirmed every sample in the run of 2026-11-15.
+ * and the pass after Stop runs.
  */
 export const STREAMING_UNCONFIRMED_TOLERANCE_MS = 250;
 

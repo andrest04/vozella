@@ -724,7 +724,7 @@ describe('RecordRoute with a cloud transcription engine', () => {
 
   it('says captions come as people speak with an engine that streams', async () => {
     installApi({
-      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'Deepgram' }),
+      'transcription.getStatus': () => ({ ready: true, liveEnabled: true, engine: 'ElevenLabs' }),
       'recording.getState': () => ({ ...recordingState, liveText: '' }),
     });
     await mount();

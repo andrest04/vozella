@@ -3,7 +3,6 @@ import {
   type ApiFailureKind,
   type SpeechToTextWord,
 } from '@vozella/core';
-import { deepgramSeconds, isJsonObject, secondsToMs } from './deepgram-listen';
 
 /*
  * What ElevenLabs Scribe shares between its two forms: the upload of a finished piece
@@ -13,6 +12,17 @@ import { deepgramSeconds, isJsonObject, secondsToMs } from './deepgram-listen';
  * https://elevenlabs.io/docs/api-reference/speech-to-text/v-1-speech-to-text-realtime,
  * https://elevenlabs.io/docs/developers/resources/errors.
  */
+
+export type Json = Readonly<Record<string, unknown>>;
+
+export const isJsonObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** A count of seconds from the wire; null for anything that is not a finite number. */
+export const wireSeconds = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
+
+export const secondsToMs = (value: number): number => Math.max(0, Math.round(value * 1000));
 
 /** Without a trailing slash. */
 export const ELEVENLABS_BASE_URL = 'https://api.elevenlabs.io/v1';
@@ -78,11 +88,11 @@ export function elevenLabsWords(words: unknown): SpeechToTextWord[] {
   return words.flatMap((entry: unknown): SpeechToTextWord[] => {
     if (!isJsonObject(entry) || entry.type !== 'word') return [];
     const text = typeof entry.text === 'string' ? entry.text.trim() : '';
-    const start = deepgramSeconds(entry.start);
+    const start = wireSeconds(entry.start);
     if (text === '' || start === null) return [];
     const startMs = secondsToMs(start);
     return [
-      { text, startMs, endMs: Math.max(startMs, secondsToMs(deepgramSeconds(entry.end) ?? start)) },
+      { text, startMs, endMs: Math.max(startMs, secondsToMs(wireSeconds(entry.end) ?? start)) },
     ];
   });
 }

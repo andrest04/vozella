@@ -1,6 +1,5 @@
 import {
   ApiProviderError,
-  CLOUD_TRANSCRIPTION_ENGINES,
   cloudTranscriptionProvider,
   isTranscriptionProviderKind,
   resolveCloudTranscriptionModel,
@@ -13,8 +12,6 @@ import {
   type StreamingSpeechProvider,
 } from '@vozella/core';
 import { verifyTranscriptionProviderKey } from '../api-keys/transcription-provider-keys';
-import { DeepgramLiveSpeechProvider } from './deepgram-live-speech-provider';
-import { DeepgramSpeechToTextClient } from './deepgram-speech-to-text-client';
 import { ElevenLabsLiveSpeechProvider } from './elevenlabs-live-speech-provider';
 import { elevenLabsLiveModel } from './elevenlabs-scribe';
 import { ElevenLabsSpeechToTextClient } from './elevenlabs-speech-to-text-client';
@@ -72,12 +69,9 @@ export function createCloudSpeechToTextClient(
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
     ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
   };
-  switch (CLOUD_TRANSCRIPTION_ENGINES[choice.kind].protocol) {
-    case 'deepgram-listen':
-      return new DeepgramSpeechToTextClient(options);
-    case 'elevenlabs-scribe':
-      return new ElevenLabsSpeechToTextClient(options);
-  }
+  // One protocol today, ElevenLabs Scribe. A provider with its own API switches on
+  // `CLOUD_TRANSCRIPTION_ENGINES[choice.kind].protocol` here to pick its adapter.
+  return new ElevenLabsSpeechToTextClient(options);
 }
 
 export interface StreamingSpeechDeps {
@@ -127,17 +121,11 @@ export function createStreamingSpeechProvider(
     checkKey: liveKeyCheck(deps, kind),
     ...(deps.socket ? { socket: deps.socket } : {}),
   });
-  switch (CLOUD_TRANSCRIPTION_ENGINES[kind].protocol) {
-    case 'deepgram-listen':
-      return new DeepgramLiveSpeechProvider({
-        ...live(),
-        model: resolveCloudTranscriptionModel(kind, choice.model),
-      });
-    case 'elevenlabs-scribe':
-      return new ElevenLabsLiveSpeechProvider({
-        ...live(),
-        // The setting names the batch model; the stream uses its realtime pair.
-        model: elevenLabsLiveModel(resolveCloudTranscriptionModel(kind, choice.model)),
-      });
-  }
+  // One protocol today, ElevenLabs Scribe, and it streams. A provider with its own API switches
+  // on `CLOUD_TRANSCRIPTION_ENGINES[kind].protocol` here to pick its adapter.
+  return new ElevenLabsLiveSpeechProvider({
+    ...live(),
+    // The setting names the batch model; the stream uses its realtime pair.
+    model: elevenLabsLiveModel(resolveCloudTranscriptionModel(kind, choice.model)),
+  });
 }

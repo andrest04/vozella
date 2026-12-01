@@ -11,7 +11,6 @@ import {
   type StreamingSpeechSession,
 } from '@vozella/core';
 import { scrubSecret } from '../api-providers/api-http';
-import { isJsonObject, type Json } from './deepgram-listen';
 import {
   ELEVENLABS_API_KEY_HEADER,
   ELEVENLABS_REALTIME_SAMPLE_RATE,
@@ -19,6 +18,8 @@ import {
   elevenLabsRealtimeUrl,
   elevenLabsWords,
   isElevenLabsRealtimeError,
+  isJsonObject,
+  type Json,
 } from './elevenlabs-scribe';
 import {
   float32ToPcm16,

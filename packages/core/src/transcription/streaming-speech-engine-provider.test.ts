@@ -25,9 +25,9 @@ function setup(options: { keys?: readonly ApiKeyKind[]; streaming?: boolean } = 
   const lost: { error: unknown; lostMs: number }[] = [];
   const streamings = vi.fn(() => (options.streaming === false ? null : streaming));
   const clients = vi.fn(() => recorded);
-  const keys = options.keys ?? ['Deepgram'];
+  const keys = options.keys ?? ['ElevenLabs'];
   const provider = new StreamingSpeechEngineProvider({
-    kind: 'Deepgram',
+    kind: 'ElevenLabs',
     keys: { has: (kind) => Promise.resolve(keys.includes(kind)) },
     streaming: streamings,
     client: clients,
@@ -55,7 +55,7 @@ const stream = async (
 describe('StreamingSpeechEngineProvider', () => {
   it('is the cloud kind it was given, ready when the key of that kind is stored', async () => {
     const { provider } = setup();
-    expect(provider.kind).toBe('Deepgram');
+    expect(provider.kind).toBe('ElevenLabs');
     expect(await provider.isReady()).toBe(true);
     expect(await setup({ keys: ['Groq'] }).provider.isReady()).toBe(false);
   });

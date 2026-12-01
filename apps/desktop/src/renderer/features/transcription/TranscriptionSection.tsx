@@ -11,6 +11,7 @@ import {
   LIVE_DROP_WARNING_PERCENT,
   LOCAL_TRANSCRIPTION_ENGINE,
   type CloudLiveText,
+  type CloudTranscriptionEngine,
   type CloudTranscriptionKind,
 } from '@vozella/core';
 import { CircleDashed, KeyRound } from 'lucide-react';
@@ -67,9 +68,8 @@ export interface TranscriptionSectionProps {
 function keepsModel(kind: CloudTranscriptionKind, saved: string | null | undefined): boolean {
   const id = saved?.trim() ?? '';
   if (id === '') return true;
-  return CLOUD_TRANSCRIPTION_ENGINE_LIST.some(
-    (engine) => engine.kind === kind && engine.models.includes(id),
-  );
+  const engine: CloudTranscriptionEngine = CLOUD_TRANSCRIPTION_ENGINES[kind];
+  return engine.models.includes(id);
 }
 
 /**

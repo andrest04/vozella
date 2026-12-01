@@ -18,12 +18,9 @@ import {
 } from './cloud-transcription-engines';
 
 describe('the cloud transcription engine table', () => {
-  it('offers Deepgram, then ElevenLabs', () => {
-    expect([...CLOUD_TRANSCRIPTION_KINDS]).toEqual(['Deepgram', 'ElevenLabs']);
-    expect(CLOUD_TRANSCRIPTION_ENGINE_LIST.map((engine) => engine.kind)).toEqual([
-      'Deepgram',
-      'ElevenLabs',
-    ]);
+  it('offers ElevenLabs, the one cloud provider', () => {
+    expect([...CLOUD_TRANSCRIPTION_KINDS]).toEqual(['ElevenLabs']);
+    expect(CLOUD_TRANSCRIPTION_ENGINE_LIST.map((engine) => engine.kind)).toEqual(['ElevenLabs']);
   });
 
   it.each(Object.entries(CLOUD_TRANSCRIPTION_ENGINES))(
@@ -35,9 +32,6 @@ describe('the cloud transcription engine table', () => {
   );
 
   it('declares the transcription models and the default of each provider', () => {
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.models).toEqual(['nova-3']);
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.modelNames).toEqual({ 'nova-3': 'Nova-3' });
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.defaultModel).toBe('nova-3');
     // One setting names the batch model; the live adapter streams with its realtime pair.
     expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.models).toEqual(['scribe_v2', 'scribe_v3']);
     expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.modelNames).toEqual({
@@ -62,14 +56,10 @@ describe('the cloud transcription engine table', () => {
         engine.protocol,
         engine.liveText,
       ]),
-    ).toEqual([
-      ['Deepgram', 'deepgram-listen', 'streaming'],
-      ['ElevenLabs', 'elevenlabs-scribe', 'streaming'],
-    ]);
+    ).toEqual([['ElevenLabs', 'elevenlabs-scribe', 'streaming']]);
   });
 
   it('links the page of each provider where a key is created', () => {
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.keyPageUrl).toBe('https://console.deepgram.com/');
     expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.keyPageUrl).toBe(
       'https://elevenlabs.io/app/settings/api-keys',
     );
@@ -84,13 +74,7 @@ describe('the cloud transcription engine table', () => {
   );
 
   it('records the limits the chunking engine must respect', () => {
-    // Deepgram's docs give no request or audio quota: nothing is invented.
-    expect(CLOUD_TRANSCRIPTION_ENGINES.Deepgram.limits).toEqual({
-      requestsPerMinute: null,
-      audioSecondsPerHour: null,
-      minBilledSeconds: null,
-    });
-    // ElevenLabs documents no per-minute or per-hour quota and no minimum billed length either.
+    // ElevenLabs documents no per-minute or per-hour quota and no minimum billed length.
     expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.limits).toEqual({
       requestsPerMinute: null,
       audioSecondsPerHour: null,
@@ -100,11 +84,6 @@ describe('the cloud transcription engine table', () => {
 });
 
 describe('where the name, the endpoint and the key of a cloud engine come from', () => {
-  it('Deepgram resolves to its transcription-only provider', () => {
-    expect(cloudTranscriptionProvider('Deepgram')).toBe(TRANSCRIPTION_PROVIDERS.Deepgram);
-    expect(cloudTranscriptionProvider('Deepgram').displayName).toBe('Deepgram');
-  });
-
   it('ElevenLabs resolves to its transcription-only provider', () => {
     expect(cloudTranscriptionProvider('ElevenLabs')).toBe(TRANSCRIPTION_PROVIDERS.ElevenLabs);
     expect(cloudTranscriptionProvider('ElevenLabs').displayName).toBe('ElevenLabs');
@@ -112,13 +91,14 @@ describe('where the name, the endpoint and the key of a cloud engine come from',
 });
 
 describe('isCloudTranscriptionKind', () => {
-  it.each(['Deepgram', 'ElevenLabs'])('%s can transcribe', (kind) => {
+  it.each(['ElevenLabs'])('%s can transcribe', (kind) => {
     expect(isCloudTranscriptionKind(kind)).toBe(true);
   });
 
   it.each([
     'Groq',
     'OpenAi',
+    'Deepgram',
     'Anthropic',
     'Gemini',
     'OpenAiCompatible',
@@ -134,7 +114,6 @@ describe('isCloudTranscriptionKind', () => {
 describe('resolveCloudTranscriptionModel', () => {
   it('uses the default when nothing is saved', () => {
     expect(resolveCloudTranscriptionModel('ElevenLabs', '  ')).toBe('scribe_v2');
-    expect(resolveCloudTranscriptionModel('Deepgram', null)).toBe('nova-3');
     expect(resolveCloudTranscriptionModel('ElevenLabs', null)).toBe('scribe_v2');
   });
 
@@ -144,7 +123,9 @@ describe('resolveCloudTranscriptionModel', () => {
 
   it('a model saved for another engine never reaches this one: it gets its own default', () => {
     // One setting holds the model of whichever engine was selected when it was saved.
-    expect(resolveCloudTranscriptionModel('Deepgram', 'whisper-large-v3-turbo')).toBe('nova-3');
+    expect(resolveCloudTranscriptionModel('ElevenLabs', 'whisper-large-v3-turbo')).toBe(
+      'scribe_v2',
+    );
     expect(resolveCloudTranscriptionModel('ElevenLabs', 'nova-3')).toBe('scribe_v2');
     // A live model id is not a value of the setting: it names the batch model.
     expect(resolveCloudTranscriptionModel('ElevenLabs', 'scribe_v3_live')).toBe('scribe_v2');

@@ -9,18 +9,8 @@ import {
 } from './transcription-provider-table';
 
 describe('the transcription-only provider table', () => {
-  it('declares Deepgram, then ElevenLabs', () => {
-    expect([...TRANSCRIPTION_PROVIDER_KINDS]).toEqual(['Deepgram', 'ElevenLabs']);
-  });
-
-  it('checks a Deepgram key with a GET of its projects, under the Token scheme', () => {
-    expect(TRANSCRIPTION_PROVIDERS.Deepgram).toMatchObject({
-      kind: 'Deepgram',
-      displayName: 'Deepgram',
-      nameKey: 'Ui_DeepgramName',
-      defaultBaseUrl: 'https://api.deepgram.com/v1',
-      keyCheck: { method: 'GET', path: '/projects', header: 'authorization', authScheme: 'Token' },
-    });
+  it('declares ElevenLabs, the one provider that only transcribes', () => {
+    expect([...TRANSCRIPTION_PROVIDER_KINDS]).toEqual(['ElevenLabs']);
   });
 
   it('checks an ElevenLabs key by asking for a realtime Scribe token, with the bare key in xi-api-key', () => {
@@ -68,11 +58,11 @@ describe('the transcription-only provider table', () => {
 });
 
 describe('isTranscriptionProviderKind', () => {
-  it.each(['Deepgram', 'ElevenLabs'])('knows %s', (kind) => {
+  it.each(['ElevenLabs'])('knows %s', (kind) => {
     expect(isTranscriptionProviderKind(kind)).toBe(true);
   });
 
-  it.each(['Groq', 'OpenAi', 'Local', 'deepgram', 'elevenlabs', '', null, undefined])(
+  it.each(['Groq', 'OpenAi', 'Deepgram', 'Local', 'deepgram', 'elevenlabs', '', null, undefined])(
     '%s is not one',
     (kind) => {
       expect(isTranscriptionProviderKind(kind)).toBe(false);

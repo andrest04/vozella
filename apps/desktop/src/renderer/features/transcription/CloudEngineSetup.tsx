@@ -1,6 +1,7 @@
 import {
-  CLOUD_TRANSCRIPTION_ENGINE_LIST,
+  CLOUD_TRANSCRIPTION_ENGINES,
   resolveCloudTranscriptionModel,
+  type CloudTranscriptionEngine,
   type CloudTranscriptionKind,
 } from '@vozella/core';
 import { ChevronDown, ExternalLink } from 'lucide-react';
@@ -114,8 +115,7 @@ export function CloudEngineSetup({
 }): ReactNode {
   const t = useT();
   const name = t(KEY_PROVIDER_NAME_KEYS[kind]);
-  const engine = CLOUD_TRANSCRIPTION_ENGINE_LIST.find((entry) => entry.kind === kind);
-  if (!engine) return null;
+  const engine: CloudTranscriptionEngine = CLOUD_TRANSCRIPTION_ENGINES[kind];
 
   // The model this engine is asked for: a saved id it does not list (one of another engine, for
   // instance) resolves to its default, so what is shown is what is sent.

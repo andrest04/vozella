@@ -35,68 +35,44 @@ const updates = (api: ReturnType<typeof installTranscriptionApi>) =>
   api.calls.filter((call) => call.name === 'settings.update').map((call) => call.input);
 
 describe('TranscriptionSection: the engine choice', () => {
-  it('offers this PC and each cloud engine as one radio group, with this PC chosen by default', async () => {
+  it('offers this PC and ElevenLabs as one radio group, with this PC chosen by default', async () => {
     installTranscriptionApi();
     mount();
     const group = await choice();
     const radios = within(group).getAllByRole('radio');
-    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'false',
-      'false',
-    ]);
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     expect(within(group).getByRole('radio', { name: /^On this PC/ })).toBeChecked();
-    expect(within(group).getByRole('radio', { name: /^Deepgram/ })).not.toBeChecked();
     expect(within(group).getByRole('radio', { name: /^ElevenLabs/ })).not.toBeChecked();
-    // Nothing about a cloud engine is shown while this PC transcribes.
-    expect(screen.queryByTestId('cloud-engine-setup')).toBeNull();
-    expect(screen.queryByText(/is sent to/)).toBeNull();
-  });
-
-  it('says whether each cloud engine has its key, in words', async () => {
-    installTranscriptionApi();
-    mount(sectionProps({ keys: ['ElevenLabs'] }));
-    const group = await choice();
-    // In the radio's own name for a screen reader, and as visible words beside it.
-    expect(
-      within(group).getByRole('radio', { name: /^ElevenLabs.*Key saved/ }),
-    ).toBeInTheDocument();
-    expect(within(group).getByRole('radio', { name: /^Deepgram.*Needs key/ })).toBeInTheDocument();
-    expect(within(group).getByTestId('engine-key-ElevenLabs')).toHaveTextContent('Key saved');
-    expect(within(group).getByTestId('engine-key-Deepgram')).toHaveTextContent('Needs key');
-    expect(within(group).queryByTestId('engine-key-Local')).toBeNull();
-  });
-
-  it('offers Deepgram, then ElevenLabs, each with its own key and the promise of text as you speak', async () => {
-    installTranscriptionApi();
-    mount(sectionProps({ keys: ['Deepgram'] }));
-    const group = await choice();
-    const deepgram = within(group).getByRole('radio', { name: /^Deepgram.*Key saved/ });
-    const elevenLabs = within(group).getByRole('radio', { name: /^ElevenLabs.*Needs key/ });
-    expect(within(group).getAllByRole('radio').slice(-2)).toEqual([deepgram, elevenLabs]);
+    // The cloud choice promises text as you speak, with the user's own key.
     expect(
       within(group).getByText(
         'In the cloud, with your own ElevenLabs API key. The text appears as you speak.',
       ),
     ).toBeVisible();
-    expect(within(group).getByTestId('engine-key-ElevenLabs')).toHaveTextContent('Needs key');
-    expect(
-      within(group).getByText(
-        'In the cloud, with your own Deepgram API key. The text appears as you speak.',
-      ),
-    ).toBeVisible();
-    expect(within(group).getByTestId('engine-key-Deepgram')).toHaveTextContent('Key saved');
+    // Nothing about a cloud engine is shown while this PC transcribes.
+    expect(screen.queryByTestId('cloud-engine-setup')).toBeNull();
+    expect(screen.queryByText(/is sent to/)).toBeNull();
   });
 
-  it('choosing Deepgram saves it and drops a model that is not its own', async () => {
-    const api = installTranscriptionApi({ 'transcription.getStatus': () => elevenLabsReady });
-    mount(sectionProps({ keys: ['ElevenLabs'], cloudModel: 'scribe_v3' }));
-    await userEvent.click(within(await choice()).getByRole('radio', { name: /^Deepgram/ }));
-    await waitFor(() => {
-      expect(updates(api)).toEqual([
-        { patch: { transcriptionEngine: 'Deepgram', cloudTranscriptionModelId: null } },
-      ]);
-    });
+  it('says whether the cloud engine has its key, in words', async () => {
+    installTranscriptionApi();
+    mount();
+    const group = await choice();
+    // In the radio's own name for a screen reader, and as visible words beside it.
+    expect(
+      within(group).getByRole('radio', { name: /^ElevenLabs.*Needs key/ }),
+    ).toBeInTheDocument();
+    expect(within(group).getByTestId('engine-key-ElevenLabs')).toHaveTextContent('Needs key');
+    expect(within(group).queryByTestId('engine-key-Local')).toBeNull();
+    cleanup();
+
+    installTranscriptionApi();
+    mount(sectionProps({ keys: ['ElevenLabs'] }));
+    const saved = await choice();
+    expect(
+      within(saved).getByRole('radio', { name: /^ElevenLabs.*Key saved/ }),
+    ).toBeInTheDocument();
+    expect(within(saved).getByTestId('engine-key-ElevenLabs')).toHaveTextContent('Key saved');
   });
 
   it('choosing a cloud engine saves it and asks for the status again', async () => {
@@ -330,72 +306,6 @@ describe('TranscriptionSection: a cloud engine with its key', () => {
     );
     await userEvent.click(labels);
     expect(api.calls.some((call) => call.name === 'transcription.setSpeakerLabels')).toBe(false);
-  });
-});
-
-describe('TranscriptionSection: Deepgram, a provider that only transcribes', () => {
-  const deepgramNoKey = {
-    ...baseStatus,
-    engine: 'Deepgram',
-    ready: false,
-    cloudNotReadyReason: 'key-missing',
-  };
-  const deepgramReady = { ...baseStatus, engine: 'Deepgram', ready: true };
-
-  it('names the provider the audio goes to and saves the key for Deepgram', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramNoKey });
-    const props = mount();
-    const setup = await screen.findByRole('group', { name: 'Deepgram setup' });
-    expect(
-      within(setup).getByText(
-        'While Deepgram is selected, the audio of each meeting is sent to Deepgram to be turned into text.',
-      ),
-    ).toBeVisible();
-    const key = within(setup).getByLabelText('API key', { selector: 'input' });
-    await userEvent.type(key, 'dg-test-123');
-    await userEvent.click(within(setup).getByRole('button', { name: 'Save key' }));
-    expect(props.model.calls).toEqual([
-      { name: 'setApiKey', kind: 'Deepgram', key: 'dg-test-123' },
-    ]);
-    expect(await within(setup).findByText('Key saved.')).toBeVisible();
-  });
-
-  it('links the Deepgram console in the key guide', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramNoKey });
-    mount();
-    const setup = await screen.findByRole('group', { name: 'Deepgram setup' });
-    expect(
-      within(setup).getByRole('button', { name: 'How to get your Deepgram API key' }),
-    ).toHaveAttribute('aria-expanded', 'true');
-    expect(
-      within(setup).getByRole('link', { name: /Open the Deepgram API keys page/ }),
-    ).toHaveAttribute('href', 'https://console.deepgram.com/');
-  });
-
-  it('names Nova-3 as its one model, with nothing to choose', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramReady });
-    // A model saved while another engine was selected is not shown, nor what Deepgram is asked for.
-    mount(sectionProps({ keys: ['Deepgram'], cloudModel: 'scribe_v3' }));
-    const setup = await screen.findByRole('group', { name: 'Deepgram setup' });
-    const row = within(setup).getByRole('group', { name: 'Transcription model' });
-    expect(row).toHaveTextContent('Nova-3');
-    expect(row).toHaveAccessibleDescription('The speech model Deepgram uses to transcribe.');
-    expect(within(setup).queryByRole('combobox')).toBeNull();
-    expect(within(setup).queryByText(/Scribe v/)).toBeNull();
-  });
-
-  it('says live captions appear as you speak', async () => {
-    installTranscriptionApi({ 'transcription.getStatus': () => deepgramReady });
-    mount(sectionProps({ keys: ['Deepgram'] }));
-    const live = await screen.findByRole('switch', { name: 'Live transcription during recording' });
-    await waitFor(() => {
-      expect(live).toBeChecked();
-    });
-    expect(
-      screen.getByRole('group', { name: 'Live transcription during recording' }),
-    ).toHaveAccessibleDescription(
-      'Shows captions on screen while you record. With Deepgram the text appears as you speak.',
-    );
   });
 });
 
