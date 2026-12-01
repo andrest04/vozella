@@ -9,7 +9,7 @@ import {
   type DictationSpeech,
   type Logger,
 } from '@vozella/core';
-import { FakeTextInjector } from '@vozella/platform';
+import { FakeHoldKey, FakeTextInjector } from '@vozella/platform';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcMainLike } from '../ipc/ipc-server';
 import type { CaptureListener } from '../workers/audio-worker-host';
@@ -88,7 +88,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-async function compose() {
+async function compose(holdKey?: FakeHoldKey) {
   const handlers = new Map<string, unknown>();
   const ipc: IpcMainLike = { handle: (name, listener) => void handlers.set(name, listener) };
   const stops: (() => void)[] = [];
@@ -114,6 +114,7 @@ async function compose() {
     injector,
     settings: new InMemorySettingsStore(),
     shortcuts,
+    holdKey,
     clipsDirectory,
     broadcast: vi.fn(),
     logger: log,
@@ -122,7 +123,7 @@ async function compose() {
     overlay,
   });
   await vi.waitFor(() => {
-    expect(held.has(SHORTCUT)).toBe(true);
+    expect(holdKey ? holdKey.accelerator : held.has(SHORTCUT)).toBeTruthy();
   });
   const press = (accelerator: string): void => {
     const callback = held.get(accelerator);
@@ -155,7 +156,7 @@ describe('composeDictation', () => {
     expect(t.dictation.status().shortcut.status).toBe('registered');
   });
 
-  it('a press, speech and a second press type the words into the field in front', async () => {
+  it('a press, speech and a toggle type the words into the field in front', async () => {
     const t = await compose();
     t.press(SHORTCUT);
     await vi.waitFor(() => {
@@ -164,7 +165,8 @@ describe('composeDictation', () => {
     expect(t.host.sources).toEqual([{ kind: 'mic', deviceId: null }]);
     expect(t.held.has('Escape')).toBe(true);
     t.host.speak();
-    t.press(SHORTCUT);
+    // The `dictation.toggle` command; a second key press needs a pause (repeat filter).
+    t.dictation.toggle();
     await vi.waitFor(() => {
       expect(t.dictation.status().state).toEqual({ status: 'typed', appName: 'notepad.exe' });
     });
@@ -189,6 +191,19 @@ describe('composeDictation', () => {
     });
     for (const stop of t.stops) stop();
     expect(t.overlay.disposed).toBe(true);
+  });
+
+  it('watches the shortcut on the key hook when there is one, and stops it on quit', async () => {
+    const hook = new FakeHoldKey();
+    const t = await compose(hook);
+    expect(hook.accelerator).toBe(SHORTCUT);
+    expect(t.held.has(SHORTCUT)).toBe(false);
+    hook.emit('down');
+    await vi.waitFor(() => {
+      expect(t.dictation.status().state.status).toBe('listening');
+    });
+    for (const stop of t.stops) stop();
+    expect(hook.accelerator).toBeNull();
   });
 
   it('sweeps clips an earlier run left behind', async () => {

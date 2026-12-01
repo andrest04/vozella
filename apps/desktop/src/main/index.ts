@@ -86,7 +86,7 @@ import {
 import { dictationInjector } from './dictation/dictation-injector';
 import { installDictationProbe } from './dictation/dictation-probe';
 import type { DictationShortcuts } from './dictation/dictation-shortcuts';
-import { dictationShortcutRegistry } from './dictation/test-mode-shortcuts';
+import { dictationKeys } from './dictation/test-mode-shortcuts';
 import { composeProjects } from './projects/compose-projects';
 import { composeSettings } from './settings/compose-settings';
 import { composeSummaries } from './summaries/compose-summaries';
@@ -843,10 +843,12 @@ function main(): void {
         stopOnExit,
       });
 
-      // Dictation: the global shortcut, held whenever dictation is on (no recording needed),
-      // captures the chosen source and types the text into the field in front. An automated run
-      // keeps the shortcut and Esc in memory (a probe presses them) unless a spec sets
-      // VOZELLA_E2E_DICTATION_SHORTCUT=1, so a test never takes them from the desktop.
+      // Dictation: the shortcut, watched whenever dictation is on (no recording needed), captures
+      // the chosen source and types the text into the field in front. The native key hook reports
+      // press and release (hold to talk); the global shortcut stands in when it cannot. An
+      // automated run installs no hook and keeps the shortcut and Esc in memory (a probe plays
+      // them) unless a spec sets VOZELLA_E2E_DICTATION_SHORTCUT=1, so a test never takes them
+      // from the desktop.
       const injector = dictationInjector({
         fakeNative,
         loadInjector: () =>
@@ -861,12 +863,31 @@ function main(): void {
       });
       // Test mode only: the e2e reads what the fake injector typed and moves its foreground.
       if (mode === 'test') installDictationProbe(injector);
+      const keys = dictationKeys({
+        mode,
+        env: process.env,
+        os: globalShortcut,
+        fakeNative,
+        loadHoldKey: () =>
+          createNativePorts({
+            fake: false,
+            addonPath: nativeAddonPath,
+            // A real require, so the bundler leaves the .node load to runtime.
+            // eslint-disable-next-line @typescript-eslint/no-require-imports
+            load: (file) => require(file) as unknown,
+            onError: (error) => {
+              logger.child('dictation').warn('dictation key hook failed', { error: error.message });
+            },
+          }).holdKey,
+        logger: logger.child('dictation'),
+      });
       dictation = composeDictation({
         audio,
         transcription: transcriptionController,
         injector,
         settings: library.settings,
-        shortcuts: dictationShortcutRegistry(mode, process.env, globalShortcut),
+        shortcuts: keys.shortcuts,
+        holdKey: keys.holdKey,
         clipsDirectory: path.join(library.paths.rootDirectory, 'Dictation'),
         broadcast,
         logger: logger.child('dictation'),

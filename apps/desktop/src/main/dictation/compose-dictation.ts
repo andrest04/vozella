@@ -2,6 +2,7 @@ import {
   DictationController,
   DictationTranscriber,
   type DictationTimers,
+  type HoldKeyPort,
   type Logger,
   type SettingsStore,
   type TextInjectorPort,
@@ -22,8 +23,10 @@ export interface ComposeDictationDeps {
   /** The injector (`dictationInjector`): the native one, or the fake in the fake native build. */
   readonly injector: TextInjectorPort;
   readonly settings: Pick<SettingsStore, 'load'>;
-  /** Electron's `globalShortcut` in the app. */
+  /** Electron's `globalShortcut` in the app; the stand-in when the key hook cannot hold the shortcut. */
   readonly shortcuts: ShortcutRegistry;
+  /** The key hook for hold to talk (`dictationKeys`); null when there is none. */
+  readonly holdKey?: HoldKeyPort | null;
   /** Where clips wait for the engine: a folder under the app data root. */
   readonly clipsDirectory: string;
   readonly broadcast: Broadcast;
@@ -47,7 +50,10 @@ const systemDictationTimers: DictationTimers = {
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** Dictation: capture, transcription, typing, the global shortcut, its IPC and its quit cleanup. */
+/**
+ * Dictation: capture, transcription, typing, the shortcut (key hook or global shortcut), its IPC
+ * and its quit cleanup, which stops the key hook.
+ */
 export function composeDictation(deps: ComposeDictationDeps): DictationShortcuts {
   const { logger } = deps;
   const clips = new DictationClipFolder(deps.clipsDirectory);
@@ -87,6 +93,7 @@ export function composeDictation(deps: ComposeDictationDeps): DictationShortcuts
     session,
     settings: deps.settings,
     shortcuts: deps.shortcuts,
+    holdKey: deps.holdKey ?? null,
     broadcast: deps.broadcast,
     logger,
   });

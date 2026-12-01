@@ -410,19 +410,31 @@ export class DictationController {
    */
   private typeReady(session: Session): number | null {
     while (session.queue.length > 0) {
-      const current = this.deps.injector.foregroundTarget();
-      const hold = fieldHoldReason(session.target, current);
-      if (hold !== null) {
-        session.held = hold;
-        return DICTATION_FOCUS_RETRY_MS;
-      }
-      session.held = null;
-      if (current?.modifiersHeld === true || current?.menuOpen === true) {
-        return DICTATION_MODIFIER_RETRY_MS;
-      }
+      const wait = this.injectionWait(session);
+      if (wait !== null) return wait;
       const text = session.queue.shift() ?? '';
       if (this.type(text)) session.typed.push(text);
       else session.cutOff.push(text);
+    }
+    return null;
+  }
+
+  /**
+   * The one check before any key reaches the field in front, typed text and corrections alike:
+   * null when it may receive keys now, or how long to wait. A held modifier would turn the keys
+   * into shortcuts (Ctrl+Backspace deletes a word). The hold-to-talk hook releases its own chord's
+   * modifiers for the app when the chord goes down, so a held shortcut reads as released here.
+   */
+  private injectionWait(session: Session): number | null {
+    const current = this.deps.injector.foregroundTarget();
+    const hold = fieldHoldReason(session.target, current);
+    if (hold !== null) {
+      session.held = hold;
+      return DICTATION_FOCUS_RETRY_MS;
+    }
+    session.held = null;
+    if (current?.modifiersHeld === true || current?.menuOpen === true) {
+      return DICTATION_MODIFIER_RETRY_MS;
     }
     return null;
   }

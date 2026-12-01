@@ -5,9 +5,12 @@ import {
   type DictationState,
   type Logger,
 } from '@vozella/core';
+import { FakeHoldKey } from '@vozella/platform';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DICTATION_LEVEL_INTERVAL_MS,
+  DICTATION_REPEAT_GAP_MS,
+  DICTATION_TAP_MS,
   DictationShortcuts,
   type DictationSession,
   type ShortcutRegistry,
@@ -114,7 +117,7 @@ class ManualClock {
   }
 }
 
-async function setup(settings: Record<string, unknown> = {}) {
+async function setup(settings: Record<string, unknown> = {}, holdKey?: FakeHoldKey) {
   const store = new InMemorySettingsStore();
   await store.update(settings);
   const shortcuts = new FakeShortcuts();
@@ -133,6 +136,7 @@ async function setup(settings: Record<string, unknown> = {}) {
     },
     logger: log,
     timers: clock.timers,
+    holdKey,
   });
   await controller.refreshSettings();
   return { controller, store, shortcuts, session, clock, statuses, histories, log };
@@ -303,5 +307,195 @@ describe('DictationShortcuts: dispose', () => {
     await controller.dispose();
     expect(shortcuts.held.size).toBe(0);
     expect(session.disposed).toBe(1);
+  });
+});
+
+describe('DictationShortcuts: the global shortcut when there is no key hook', () => {
+  it('counts a held key once: its auto-repeat presses never toggle again', async () => {
+    const { shortcuts, session, clock } = await setup();
+    shortcuts.press(DEFAULT);
+    // Windows repeats after its keyboard delay (up to about 1 s), then every ~30 ms.
+    clock.advance(1_000);
+    for (let i = 0; i < 20; i += 1) {
+      shortcuts.press(DEFAULT);
+      clock.advance(30);
+    }
+    expect(session.toggles).toBe(1);
+  });
+
+  it('a new press after a pause toggles again', async () => {
+    const { shortcuts, session, clock } = await setup();
+    shortcuts.press(DEFAULT);
+    clock.advance(DICTATION_REPEAT_GAP_MS + 1);
+    shortcuts.press(DEFAULT);
+    expect(session.toggles).toBe(2);
+  });
+});
+
+describe('DictationShortcuts: hold to talk on the key hook', () => {
+  it('watches the shortcut with the hook and takes no global shortcut', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, shortcuts } = await setup({}, hook);
+    expect(hook.accelerator).toBe(DEFAULT);
+    expect(shortcuts.held.size).toBe(0);
+    expect(controller.status().shortcut).toEqual({ status: 'registered', accelerator: DEFAULT });
+  });
+
+  it('holding starts, and letting go after the tap threshold stops', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, session, clock, statuses } = await setup({}, hook);
+    hook.emit('down');
+    expect(session.toggles).toBe(1);
+    expect(controller.status().hold).toBe('held');
+    expect(statuses.at(-1)?.hold).toBe('held');
+    clock.advance(DICTATION_TAP_MS);
+    hook.emit('up');
+    expect(session.toggles).toBe(2);
+  });
+
+  it('a quick tap keeps listening until the next press, whose release is ignored', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, session, clock, statuses } = await setup({}, hook);
+    hook.emit('down');
+    clock.advance(DICTATION_TAP_MS - 1);
+    hook.emit('up');
+    expect(session.toggles).toBe(1);
+    expect(controller.status().hold).toBe('latched');
+    expect(statuses.at(-1)?.hold).toBe('latched');
+    clock.advance(5_000);
+    hook.emit('down');
+    expect(session.toggles).toBe(2);
+    clock.advance(DICTATION_TAP_MS * 3);
+    hook.emit('up');
+    expect(session.toggles).toBe(2);
+  });
+
+  it('a press while it transcribes is ignored, and so is its release', async () => {
+    const hook = new FakeHoldKey();
+    const { session, clock } = await setup({}, hook);
+    hook.emit('down');
+    clock.advance(DICTATION_TAP_MS);
+    hook.emit('up');
+    session.set({ status: 'transcribing' }, true);
+    hook.emit('down');
+    clock.advance(DICTATION_TAP_MS);
+    hook.emit('up');
+    expect(session.toggles).toBe(2);
+  });
+
+  it('forgets the hold when the dictation ends by itself', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, session, clock } = await setup({}, hook);
+    hook.emit('down');
+    session.set({ status: 'error', reason: 'no-target', appName: null }, false);
+    expect(controller.status().hold).toBeUndefined();
+    clock.advance(DICTATION_TAP_MS);
+    hook.emit('up');
+    expect(session.toggles).toBe(1);
+  });
+
+  it('the toggle command while held stops, and the release that follows is ignored', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, session, clock } = await setup({}, hook);
+    hook.emit('down');
+    controller.toggle();
+    expect(session.toggles).toBe(2);
+    clock.advance(DICTATION_TAP_MS);
+    hook.emit('up');
+    expect(session.toggles).toBe(2);
+  });
+
+  it('with the toggle setting each press toggles and releases do nothing', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, session, clock } = await setup({ dictationActivation: 'toggle' }, hook);
+    hook.emit('down');
+    clock.advance(DICTATION_TAP_MS * 4);
+    hook.emit('up');
+    expect(session.toggles).toBe(1);
+    expect(controller.status().hold).toBe('latched');
+    hook.emit('down');
+    hook.emit('up');
+    expect(session.toggles).toBe(2);
+  });
+
+  it('captures Esc on the hook only while a dictation runs, and Esc cancels', async () => {
+    const hook = new FakeHoldKey();
+    const { shortcuts, session } = await setup({}, hook);
+    expect(hook.escapeCapture).toBe(false);
+    hook.emit('down');
+    expect(hook.escapeCapture).toBe(true);
+    expect(shortcuts.held.has('Escape')).toBe(false);
+    hook.emit('escape');
+    expect(session.cancels).toBe(1);
+    expect(hook.escapeCapture).toBe(false);
+  });
+
+  it('a changed shortcut waits for the running dictation to end', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, session, store } = await setup({}, hook);
+    hook.emit('down');
+    await store.update({ dictationShortcut: 'F9' });
+    await controller.refreshSettings();
+    expect(hook.accelerator).toBe(DEFAULT);
+    session.set({ status: 'typed', appName: null }, false);
+    expect(hook.accelerator).toBe('F9');
+    expect(hook.starts).toBe(1);
+  });
+
+  it('a changed shortcut applies at once while nothing runs', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, store } = await setup({}, hook);
+    await store.update({ dictationShortcut: 'Alt+F9' });
+    await controller.refreshSettings();
+    expect(hook.accelerator).toBe('Alt+F9');
+    expect(controller.status().shortcut.accelerator).toBe('Alt+F9');
+  });
+
+  it('turning dictation off stops the hook, and on starts it again', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, store } = await setup({}, hook);
+    await store.update({ dictationEnabled: false });
+    await controller.refreshSettings();
+    expect(hook.accelerator).toBeNull();
+    expect(controller.status().shortcut.status).toBe('inactive');
+    await store.update({ dictationEnabled: true });
+    await controller.refreshSettings();
+    expect(hook.accelerator).toBe(DEFAULT);
+  });
+
+  it('dispose stops the hook', async () => {
+    const hook = new FakeHoldKey();
+    const { controller } = await setup({}, hook);
+    hook.emit('down');
+    await controller.dispose();
+    expect(hook.accelerator).toBeNull();
+  });
+
+  it('falls back to the global shortcut, as a toggle, when the hook is refused, and says why', async () => {
+    const hook = new FakeHoldKey();
+    hook.failWith = 'hook refused';
+    const { controller, shortcuts, session, log } = await setup({}, hook);
+    expect([...shortcuts.held.keys()]).toEqual([DEFAULT]);
+    expect(controller.status().shortcut.status).toBe('registered');
+    expect(log.warn).toHaveBeenCalledWith(
+      'dictation shortcut falls back to a global shortcut',
+      expect.objectContaining({ accelerator: DEFAULT, error: 'hook refused' }),
+    );
+    shortcuts.press(DEFAULT);
+    expect(session.toggles).toBe(1);
+    expect(shortcuts.held.has('Escape')).toBe(true);
+  });
+
+  it('a shortcut the hook cannot hold uses the global one, and a holdable one goes back to the hook', async () => {
+    const hook = new FakeHoldKey();
+    const { controller, shortcuts, store } = await setup({}, hook);
+    await store.update({ dictationShortcut: 'CommandOrControl+Shift+/' });
+    await controller.refreshSettings();
+    expect(hook.accelerator).toBeNull();
+    expect([...shortcuts.held.keys()]).toEqual(['CommandOrControl+Shift+/']);
+    await store.update({ dictationShortcut: 'F9' });
+    await controller.refreshSettings();
+    expect(hook.accelerator).toBe('F9');
+    expect(shortcuts.held.size).toBe(0);
   });
 });
