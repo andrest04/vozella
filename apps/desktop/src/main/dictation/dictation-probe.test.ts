@@ -29,6 +29,7 @@ describe('installDictationProbe', () => {
     injector.typeText('I want to by');
     injector.replaceText(1, 'uy');
     expect(probe?.fieldText()).toBe('I want to buy');
+    expect(probe?.replacements()).toEqual([{ backspaces: 1, text: 'uy' }]);
 
     probe?.clearTyped();
     expect(probe?.fieldText()).toBe('');

@@ -1,4 +1,4 @@
-import type { ForegroundTarget, TextInjectorPort } from '@vozella/core';
+import type { ForegroundTarget, TextInjectorPort, TypingEdit } from '@vozella/core';
 import { FAKE_NOTEPAD_TARGET, FakeTextInjector } from '@vozella/platform';
 
 /** The fake windows a test can put in the foreground. */
@@ -14,6 +14,8 @@ export interface DictationProbe {
   typed(): string[];
   /** The text the fake focused field holds now, corrections applied. */
   fieldText(): string;
+  /** Every Backspace-and-type edit sent so far, in order. */
+  replacements(): TypingEdit[];
   /** Forgets what was typed and corrected and empties the field, so a test starts from nothing. */
   clearTyped(): void;
   /** Puts one of the fake windows in the foreground, or none. */
@@ -45,6 +47,7 @@ export function installDictationProbe(
   const probe: DictationProbe = {
     typed: () => [...injector.typed],
     fieldText: () => injector.fieldText,
+    replacements: () => injector.replacements.map((edit) => ({ ...edit })),
     clearTyped: () => {
       injector.typed.length = 0;
       injector.replacements.length = 0;
