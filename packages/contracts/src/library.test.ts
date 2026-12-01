@@ -209,6 +209,7 @@ describe('library contracts', () => {
       dictationAppName: 'Zoom',
       dictationMicrophoneDeviceId: 'mic-2',
       dictationSoundsEnabled: false,
+      dictationActivation: 'toggle',
     };
     expect(settingsUpdate.input.safeParse({ patch }).success).toBe(true);
     expect(
@@ -219,6 +220,7 @@ describe('library contracts', () => {
           dictationAppExePath: null,
           dictationAppName: null,
           dictationMicrophoneDeviceId: null,
+          dictationActivation: null,
         },
       }).success,
     ).toBe(true);
@@ -228,6 +230,9 @@ describe('library contracts', () => {
     expect(
       settingsUpdate.input.safeParse({ patch: { dictationSoundsEnabled: 'yes' } }).success,
     ).toBe(false);
+    expect(settingsUpdate.input.safeParse({ patch: { dictationActivation: 1 } }).success).toBe(
+      false,
+    );
   });
 
   it('the Projects shell tag exists and a project can be published as selected', () => {

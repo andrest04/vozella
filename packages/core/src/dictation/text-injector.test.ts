@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fieldHoldReason, typingRefusal, type ForegroundTarget } from './text-injector';
+import {
+  fieldHoldReason,
+  isBackspaceCount,
+  MAX_BACKSPACES,
+  typingRefusal,
+  type ForegroundTarget,
+} from './text-injector';
 
 const notepad: ForegroundTarget = {
   windowHandle: 1001,
@@ -51,5 +57,23 @@ describe('fieldHoldReason', () => {
       'own-window',
     );
     expect(fieldHoldReason(field, { ...notepad, blocked: true })).toBe('blocked');
+  });
+});
+
+describe('isBackspaceCount', () => {
+  it('accepts zero through the maximum', () => {
+    expect(isBackspaceCount(0)).toBe(true);
+    expect(isBackspaceCount(7)).toBe(true);
+    expect(isBackspaceCount(MAX_BACKSPACES)).toBe(true);
+  });
+
+  it('refuses negative, fractional, non-finite and over-the-maximum counts', () => {
+    for (const n of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, MAX_BACKSPACES + 1]) {
+      expect(isBackspaceCount(n)).toBe(false);
+    }
+  });
+
+  it('matches the native addon cap', () => {
+    expect(MAX_BACKSPACES).toBe(1024);
   });
 });

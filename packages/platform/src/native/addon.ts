@@ -61,6 +61,24 @@ export interface NativeTypeTextResult {
   expected: number;
 }
 
+/** A chord for the key hook: a Windows virtual-key code and its exact modifiers. */
+export interface NativeKeyChord {
+  keyCode: number;
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  win: boolean;
+}
+
+export interface NativeKeyHookHandle {
+  /** Holds another chord without reinstalling. Throws once stopped. */
+  setChord(chord: NativeKeyChord): void;
+  /** Throws once stopped. */
+  setEscapeCapture(on: boolean): void;
+  /** Removes the hook and joins its thread. Safe to call twice. */
+  stop(): void;
+}
+
 export interface NativeAddon {
   platformSupported(): boolean;
   startCapture(
@@ -84,6 +102,20 @@ export interface NativeAddon {
   foregroundTarget(): NativeForegroundTarget | null;
   /** Types the text with one SendInput call. Throws only off Windows. */
   typeText(text: string): NativeTypeTextResult;
+  /**
+   * Presses Backspace `backspaces` times then types the text, in one SendInput call. Throws for
+   * more than 1024 backspaces (before sending anything) and always off Windows.
+   */
+  replaceText(backspaces: number, text: string): NativeTypeTextResult;
+  /**
+   * Installs a low-level keyboard hook for one chord on its own thread. `onEvent` receives
+   * "down", "up" and, while captured, "escape". Throws when the chord cannot be held or the
+   * hook cannot be installed (and always off Windows).
+   */
+  startKeyHook(
+    chord: NativeKeyChord,
+    onEvent: (error: Error | null, event: string) => void,
+  ): NativeKeyHookHandle;
 }
 
 /**
@@ -105,7 +137,9 @@ export function loadNativeAddon(addonPath: string, load: (path: string) => unkno
     typeof addon.listTopLevelWindows !== 'function' ||
     typeof addon.assignToKillOnCloseJob !== 'function' ||
     typeof addon.foregroundTarget !== 'function' ||
-    typeof addon.typeText !== 'function'
+    typeof addon.typeText !== 'function' ||
+    typeof addon.replaceText !== 'function' ||
+    typeof addon.startKeyHook !== 'function'
   ) {
     throw new Error(`native addon at ${addonPath} does not expose the expected API`);
   }

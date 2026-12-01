@@ -5,6 +5,7 @@ use napi_derive::napi;
 
 pub mod audio;
 pub mod job;
+pub mod keyboard_hook;
 pub mod text_input;
 pub mod windows_scan;
 

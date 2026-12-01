@@ -432,13 +432,35 @@ describe('dictation speech', () => {
     engine.script = { afterPush: [[final('dictado', 1)]] };
     const speech = controller.dictationSpeech();
     const committed: string[] = [];
-    speech.onLiveCommitted((text) => committed.push(text));
+    speech.onLiveUpdate((update) => committed.push(update.committedText));
     await speech.startLive();
     speech.pushLive(pcm(1600));
     await flush();
     await speech.stopLive();
     expect(committed).toContain('[00:00.00-00:01.00] dictado');
     expect(events.filter((e) => e.channel === 'transcription.liveUpdate')).toEqual([]);
+  });
+
+  it('each update carries the committed lines and the interim after them', async () => {
+    const { controller, engine } = setup();
+    const interim: AsrResult = {
+      isFinal: false,
+      transcript: 'dos tr',
+      audioProcessedSeconds: 1,
+      words: [],
+    };
+    engine.script = { afterPush: [[final('uno', 1), interim]] };
+    const speech = controller.dictationSpeech();
+    const updates: unknown[] = [];
+    speech.onLiveUpdate((update) => updates.push(update));
+    await speech.startLive();
+    speech.pushLive(pcm(1600));
+    await flush();
+    await speech.stopLive();
+    expect(updates[0]).toEqual({
+      committedText: '[00:00.00-00:01.00] uno',
+      interimText: 'dos tr',
+    });
   });
 
   it('a dictation during a recording leaves the recording live pass running', async () => {

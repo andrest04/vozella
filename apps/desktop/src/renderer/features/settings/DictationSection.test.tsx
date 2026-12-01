@@ -21,6 +21,7 @@ type Saved = Pick<
   | 'dictationAppName'
   | 'dictationMicrophoneDeviceId'
   | 'dictationSoundsEnabled'
+  | 'dictationActivation'
 >;
 
 const SHORTCUT = 'CommandOrControl+Shift+Space';
@@ -74,6 +75,7 @@ function setup(
     dictationAppName: null,
     dictationMicrophoneDeviceId: null,
     dictationSoundsEnabled: true,
+    dictationActivation: null,
     ...initial,
   };
   const vozella = installVozella({
@@ -115,6 +117,7 @@ afterEach(() => {
 const enable = () => screen.getByRole('switch', { name: 'Dictate into any app' });
 const shortcutButton = () => screen.getByRole('button', { name: /^Change shortcut, now/ });
 const sourceGroup = () => screen.getByRole('radiogroup', { name: 'Listen to' });
+const activationGroup = () => screen.getByRole('radiogroup', { name: 'Activation' });
 
 describe('DictationSection', () => {
   it('shows the saved settings: on, the default shortcut, the microphone and the sounds', async () => {
@@ -149,6 +152,40 @@ describe('DictationSection', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  it('holds or taps by default and saves the toggle choice alone', async () => {
+    const { updates } = setup();
+    const user = userEvent.setup();
+    const holdOrTap = () => within(activationGroup()).getByRole('radio', { name: 'Hold or tap' });
+    await waitFor(() => {
+      expect(holdOrTap()).toBeChecked();
+    });
+    expect(
+      screen.getByText(
+        'Hold the shortcut while you speak and let go to stop. A quick tap keeps listening until you press it again.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(
+      within(activationGroup()).getByRole('radio', { name: 'Press to start and stop' }),
+    );
+    await waitFor(() => {
+      expect(updates()).toEqual([{ patch: { dictationActivation: 'toggle' } }]);
+    });
+    expect(
+      screen.getByText('Press the shortcut to start listening and press it again to stop.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a saved toggle choice and waits while dictation is off', async () => {
+    setup({ dictationActivation: 'toggle', dictationEnabled: false });
+    const toggle = await screen.findByRole('radio', { name: 'Press to start and stop' });
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
+    for (const radio of within(activationGroup()).getAllByRole('radio')) {
+      expect(radio).toHaveAttribute('aria-disabled', 'true');
+    }
   });
 
   it('saves a captured shortcut and warns when it holds Ctrl+Alt (AltGr)', async () => {

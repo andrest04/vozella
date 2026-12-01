@@ -9,6 +9,7 @@ import type {
   RecognizerSettings,
   StreamOptions,
 } from './asr-types';
+import { isLiveProfile } from './asr-types';
 import { isFatalSpeechFailure, type CloudSpeechTimer } from './cloud-speech-engine';
 import { TranscriptionCancelledError } from './ports';
 import type {
@@ -85,7 +86,7 @@ export class StreamingSpeechEngine implements AsrEngine {
     settings: Pick<RecognizerSettings, 'latency'>,
     cancel?: CancelSignal,
   ): Promise<AsrRecognizer> {
-    if (settings.latency !== 'live') {
+    if (!isLiveProfile(settings.latency)) {
       return Promise.reject(new Error('A streaming speech engine serves the live pass only.'));
     }
     const { deps } = this;

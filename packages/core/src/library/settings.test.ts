@@ -5,6 +5,7 @@ import {
   parseSettingsJson,
   readSettings,
   DEFAULT_DICTATION_SHORTCUT,
+  resolveDictationActivation,
   resolveDictationAppTarget,
   resolveDictationMicrophoneDeviceId,
   resolveDictationShortcut,
@@ -67,6 +68,7 @@ describe('defaults', () => {
       dictationAppName: null,
       dictationMicrophoneDeviceId: null,
       dictationSoundsEnabled: true,
+      dictationActivation: null,
     });
   });
 
@@ -429,6 +431,7 @@ describe('dictation settings', () => {
     expect(resolveDictationSource(settings)).toBe('mic');
     expect(resolveDictationAppTarget(settings)).toBeNull();
     expect(resolveDictationMicrophoneDeviceId(settings)).toBeNull();
+    expect(resolveDictationActivation(settings)).toBe('hold-or-tap');
     expect(serializeSettings(raw)).toBe(old);
     expect(
       serializeSettings(
@@ -440,6 +443,7 @@ describe('dictation settings', () => {
           dictationAppName: null,
           dictationMicrophoneDeviceId: null,
           dictationSoundsEnabled: true,
+          dictationActivation: null,
         }),
       ),
     ).toBe(old);
@@ -462,6 +466,7 @@ describe('dictation settings', () => {
           dictationAppName: 'Zoom',
           dictationMicrophoneDeviceId: 'mic-2',
           dictationSoundsEnabled: false,
+          dictationActivation: 'toggle',
         },
       ),
     );
@@ -475,7 +480,12 @@ describe('dictation settings', () => {
       name: 'Zoom',
     });
     expect(resolveDictationMicrophoneDeviceId(settings)).toBe('mic-2');
-    expect(text.indexOf('futureThing')).toBeGreaterThan(text.indexOf('dictationSoundsEnabled'));
+    expect(resolveDictationActivation(settings)).toBe('toggle');
+    // The newest field is written after the ones before it, and unknown keys after both.
+    expect(text.indexOf('dictationActivation')).toBeGreaterThan(
+      text.indexOf('dictationSoundsEnabled'),
+    );
+    expect(text.indexOf('futureThing')).toBeGreaterThan(text.indexOf('dictationActivation'));
   });
 
   it('blank or unknown values resolve to the defaults', () => {
@@ -489,6 +499,14 @@ describe('dictation settings', () => {
       expect(resolveDictationSource({ ...defaults, dictationSource: source })).toBe('mic');
     }
     expect(resolveDictationSource({ ...defaults, dictationSource: 'system' })).toBe('system');
+    for (const activation of ['', 'Toggle', 'hold', 'tap']) {
+      expect(resolveDictationActivation({ ...defaults, dictationActivation: activation })).toBe(
+        'hold-or-tap',
+      );
+    }
+    expect(resolveDictationActivation({ ...defaults, dictationActivation: 'toggle' })).toBe(
+      'toggle',
+    );
     expect(
       resolveDictationMicrophoneDeviceId({ ...defaults, dictationMicrophoneDeviceId: ' ' }),
     ).toBe(null);

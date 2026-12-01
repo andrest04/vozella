@@ -4,6 +4,7 @@ import {
   MEETING_GEOMETRY,
   STREAMING_GEOMETRY,
   rightContextFrames,
+  isLiveProfile,
   type AsrResult,
 } from './asr-types';
 import { AsrBackendStatus, droppedPercent } from './backend-status';
@@ -49,11 +50,17 @@ describe('latency profiles and geometry', () => {
   it('RightContextFrames_MapsProfileToModelSupportedFrames', () => {
     expect(rightContextFrames('live')).toBe(6);
     expect(rightContextFrames('offline')).toBe(13);
+    expect(rightContextFrames('dictation')).toBe(1);
   });
   it('RightContextFrames_EveryProfileIsAModelSupportedValue', () => {
-    for (const profile of ['live', 'offline'] as const) {
+    for (const profile of ['live', 'offline', 'dictation'] as const) {
       expect([0, 1, 3, 6, 13]).toContain(rightContextFrames(profile));
     }
+  });
+  it('IsLiveProfile_DictationIsHeardLiveLikeTheMeetingPass', () => {
+    expect(isLiveProfile('live')).toBe(true);
+    expect(isLiveProfile('dictation')).toBe(true);
+    expect(isLiveProfile('offline')).toBe(false);
   });
   it('MeetingGeometry_MatchesHuggingFaceVeryHighLatencyFrames', () => {
     expect(MEETING_GEOMETRY).toEqual({

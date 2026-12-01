@@ -12,6 +12,7 @@ import { ScriptedLiveSockets, type ScriptedLiveSocket } from '../fakes/scripted-
 import {
   ELEVENLABS_CHUNK_MS,
   ELEVENLABS_COMMIT_AFTER_MS,
+  ELEVENLABS_DICTATION_PAUSE_MS,
   ELEVENLABS_FINISH_TIMEOUT_MS,
   ELEVENLABS_FORCED_COMMIT_MS,
   ELEVENLABS_IDLE_SILENCE_MS,
@@ -46,6 +47,8 @@ interface Setup {
   readonly sampleRate?: number;
   readonly keyCheck?: ApiFailureKind | null;
   readonly cancel?: CancelSignal;
+  /** A dictation session: commits at short pauses. */
+  readonly pauseCommitMs?: number;
 }
 
 async function start(setup: Setup = {}) {
@@ -61,6 +64,7 @@ async function start(setup: Setup = {}) {
     apiKey: () => Promise.resolve(key),
     timer,
     socket: sockets.factory,
+    ...(setup.pauseCommitMs === undefined ? {} : { pauseCommitMs: setup.pauseCommitMs }),
     checkKey: (checked) => {
       keyChecks.push(checked);
       const kind = setup.keyCheck ?? null;
@@ -258,6 +262,61 @@ describe('ElevenLabsLiveSpeechProvider: commits', () => {
     speak(session, 30_000);
     const commits = chunks().flatMap((chunk, i) => (chunk.commit ? [i] : []));
     expect(commits).toEqual([99]);
+  });
+});
+
+describe('ElevenLabsLiveSpeechProvider: dictation commits at short pauses', () => {
+  const commitIndexes = (chunks: Chunk[]): number[] =>
+    chunks.flatMap((chunk, i) => (chunk.commit ? [i] : []));
+
+  it('commits at the chunk that completes a pause after speech, and again after the next words', async () => {
+    expect(ELEVENLABS_DICTATION_PAUSE_MS).toBe(750);
+    const { session, chunks } = await started({ pauseCommitMs: ELEVENLABS_DICTATION_PAUSE_MS });
+    speak(session, 1_000); // chunks 0-3
+    speak(session, 500, 0); // chunks 4-5: not yet a pause
+    expect(commitIndexes(chunks())).toEqual([]);
+    speak(session, 250, 0); // chunk 6: 750 ms quiet
+    speak(session, 1_000, 0); // more quiet commits nothing more
+    expect(commitIndexes(chunks())).toEqual([6]);
+    speak(session, 500); // chunks 11-12
+    speak(session, 750, 0.001); // chunks 13-15
+    expect(commitIndexes(chunks())).toEqual([6, 15]);
+  });
+
+  it('quiet with no speech before it never commits', async () => {
+    const { session, chunks } = await started({ pauseCommitMs: ELEVENLABS_DICTATION_PAUSE_MS });
+    speak(session, 3_000, 0);
+    expect(commitIndexes(chunks())).toEqual([]);
+  });
+
+  it('a meeting session keeps its long commits: a short pause commits nothing', async () => {
+    const { session, chunks } = await started();
+    speak(session, 1_000);
+    speak(session, 2_000, 0);
+    expect(commitIndexes(chunks())).toEqual([]);
+  });
+
+  it('drops partials while a pause commit is unanswered, so the words are not withdrawn', async () => {
+    const { session, socket, results } = await started({
+      pauseCommitMs: ELEVENLABS_DICTATION_PAUSE_MS,
+    });
+    speak(session, 1_000);
+    socket().message({ message_type: 'partial_transcript', text: 'hola' });
+    speak(session, 750, 0); // the pause commit
+    socket().message({ message_type: 'partial_transcript', text: '' });
+    socket().message({
+      message_type: 'committed_transcript_with_timestamps',
+      text: 'Hola.',
+      words: [word('Hola.', 0.1, 0.6)],
+    });
+    socket().message({ message_type: 'partial_transcript', text: 'qué' });
+    expect(
+      results().map((entry) => ('result' in entry ? [entry.event, entry.result.text] : [])),
+    ).toEqual([
+      ['interim', 'hola'],
+      ['final', 'Hola.'],
+      ['interim', 'qué'],
+    ]);
   });
 });
 

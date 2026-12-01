@@ -1,11 +1,14 @@
 import {
   DEFAULT_DICTATION_SHORTCUT,
+  DICTATION_ACTIVATIONS,
   DICTATION_SOURCES,
+  resolveDictationActivation,
   resolveDictationAppTarget,
   resolveDictationMicrophoneDeviceId,
   resolveDictationShortcut,
   resolveDictationSource,
   type AppSettings,
+  type DictationActivation,
   type DictationAppTarget,
   type DictationSource,
 } from '@vozella/core';
@@ -34,6 +37,7 @@ type DictationFields = Pick<
   | 'dictationAppName'
   | 'dictationMicrophoneDeviceId'
   | 'dictationSoundsEnabled'
+  | 'dictationActivation'
 >;
 
 interface Prefs {
@@ -44,6 +48,7 @@ interface Prefs {
   /** Null is the system default device. */
   readonly microphone: string | null;
   readonly sounds: boolean;
+  readonly activation: DictationActivation;
 }
 
 const fromSettings = (settings: DictationFields): Prefs => ({
@@ -53,6 +58,7 @@ const fromSettings = (settings: DictationFields): Prefs => ({
   app: resolveDictationAppTarget(settings),
   microphone: resolveDictationMicrophoneDeviceId(settings),
   sounds: settings.dictationSoundsEnabled,
+  activation: resolveDictationActivation(settings),
 });
 
 const PROBLEMS: Record<ShortcutProblem, StringKey> = {
@@ -65,14 +71,31 @@ const DEFAULT_MICROPHONE = '__system-default__';
 /** How long a copy button's row says "Copied". */
 const COPY_FEEDBACK_MS = 2000;
 
+/** Each activation's name, and what it does, said under the row for the one chosen. */
+const ACTIVATIONS: Readonly<
+  Record<DictationActivation, { readonly label: StringKey; readonly description: StringKey }>
+> = {
+  'hold-or-tap': {
+    label: 'Ui_DictationActivationHoldOrTap',
+    description: 'Ui_DictationActivationHoldOrTapDescription',
+  },
+  toggle: {
+    label: 'Ui_DictationActivationToggle',
+    description: 'Ui_DictationActivationToggleDescription',
+  },
+};
+
 const isSource = (value: string): value is DictationSource =>
   (DICTATION_SOURCES as readonly string[]).includes(value);
+
+const isActivation = (value: string): value is DictationActivation =>
+  (DICTATION_ACTIVATIONS as readonly string[]).includes(value);
 
 const samePath = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /**
- * Dictation in Settings: the switch, the shortcut (with what would stop it from working), what to
- * listen to, the sounds, and the last dictations with a copy button. It reads the saved fields
+ * Dictation in Settings: the switch, the shortcut (with what would stop it from working), how the
+ * shortcut starts and stops a dictation, what to listen to, the sounds, and the last dictations with a copy button. It reads the saved fields
  * and writes only the one that changed. The microphone and the app are dictation's own: picking
  * them never changes what a recording uses.
  */
@@ -267,6 +290,25 @@ export function DictationSection() {
           onCapture={(next) => {
             if (prefs && next !== prefs.shortcut) {
               save({ dictationShortcut: next }, { ...prefs, shortcut: next });
+            }
+          }}
+        />
+      </SettingRow>
+      <SettingRow
+        title={t('Ui_DictationActivation')}
+        description={t(ACTIVATIONS[prefs?.activation ?? 'hold-or-tap'].description)}
+      >
+        <RadioGroup
+          label={t('Ui_DictationActivation')}
+          value={prefs?.activation ?? ''}
+          options={DICTATION_ACTIVATIONS.map((value) => ({
+            value,
+            label: t(ACTIVATIONS[value].label),
+            disabled: off,
+          }))}
+          onValueChange={(value) => {
+            if (prefs && isActivation(value) && value !== prefs.activation) {
+              save({ dictationActivation: value }, { ...prefs, activation: value });
             }
           }}
         />

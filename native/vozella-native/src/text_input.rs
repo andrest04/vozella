@@ -85,6 +85,53 @@ pub(crate) fn encode_keys(text: &str) -> Vec<UnicodeKey> {
     keys
 }
 
+/// One keyboard event of an edit: a Backspace or a typed UTF-16 unit, going down or up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EditKey {
+    Backspace { key_up: bool },
+    Unicode(UnicodeKey),
+}
+
+/// The most Backspaces one replace may press. A correction only erases the text dictation
+/// typed for the current utterance, which stays far below this; a larger count is a caller bug
+/// that would erase the user's own text, so it is refused instead of sent.
+pub(crate) const MAX_BACKSPACES: u32 = 1024;
+
+/// A replace asked for more Backspaces than [`MAX_BACKSPACES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct TooManyBackspaces(pub u32);
+
+impl std::fmt::Display for TooManyBackspaces {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} backspaces exceed the maximum of {MAX_BACKSPACES}",
+            self.0
+        )
+    }
+}
+
+/// The keyboard events that erase `backspaces` characters and then type `text`, in order.
+/// Pure, so it is tested without the OS.
+pub(crate) fn encode_replace(
+    backspaces: u32,
+    text: &str,
+) -> std::result::Result<Vec<EditKey>, TooManyBackspaces> {
+    if backspaces > MAX_BACKSPACES {
+        return Err(TooManyBackspaces(backspaces));
+    }
+    let typed = encode_keys(text);
+    let mut keys = Vec::with_capacity(backspaces as usize * 2 + typed.len());
+    for _ in 0..backspaces {
+        keys.extend([
+            EditKey::Backspace { key_up: false },
+            EditKey::Backspace { key_up: true },
+        ]);
+    }
+    keys.extend(typed.into_iter().map(EditKey::Unicode));
+    Ok(keys)
+}
+
 /// UIPI drops input sent to a process with a higher integrity level, and an unknown level
 /// is treated the same way so the caller never types blind.
 pub(crate) fn is_blocked(own_level: Option<u32>, target_level: Option<u32>) -> bool {
@@ -94,6 +141,10 @@ pub(crate) fn is_blocked(own_level: Option<u32>, target_level: Option<u32>) -> b
     }
 }
 
+/// Tags every event we inject (`dwExtraInfo`), so our own keys can be told apart later: the
+/// keyboard hook ignores them.
+pub(crate) const INJECTED_MARKER: usize = 0x564F_5A41;
+
 /// File name of a full image path, extension kept.
 pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
@@ -101,7 +152,9 @@ pub(crate) fn file_name(path: &str) -> &str {
 
 #[cfg(windows)]
 mod imp {
-    use super::{encode_keys, file_name, is_blocked, ForegroundTarget, TypeTextResult, UnicodeKey};
+    use super::{
+        file_name, is_blocked, EditKey, ForegroundTarget, TypeTextResult, INJECTED_MARKER,
+    };
     use napi::bindgen_prelude::*;
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -114,32 +167,34 @@ mod imp {
         PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-        KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
+        KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_LWIN, VK_MENU,
+        VK_RWIN, VK_SHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
         GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, GUITHREADINFO,
         GUI_INMENUMODE, GUI_POPUPMENUMODE, GUI_SYSTEMMENUMODE,
     };
 
-    /// Tags every event we inject (`dwExtraInfo`), so our own keys can be told apart later.
-    const INJECTED_MARKER: usize = 0x564F_5A41;
-
     const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN];
 
     const IMAGE_NAME_CHARS: usize = 32_768;
 
-    fn to_input(key: &UnicodeKey) -> INPUT {
-        let mut flags = KEYEVENTF_UNICODE;
-        if key.key_up {
+    fn to_input(key: &EditKey) -> INPUT {
+        // Backspace is a virtual key; typed text is a UTF-16 unit with no virtual key.
+        let (vk, scan, mut flags, key_up) = match *key {
+            EditKey::Backspace { key_up } => (VK_BACK, 0, KEYBD_EVENT_FLAGS(0), key_up),
+            EditKey::Unicode(unit) => (VIRTUAL_KEY(0), unit.unit, KEYEVENTF_UNICODE, unit.key_up),
+        };
+        if key_up {
             flags |= KEYEVENTF_KEYUP;
         }
         INPUT {
             r#type: INPUT_KEYBOARD,
             Anonymous: INPUT_0 {
                 ki: KEYBDINPUT {
-                    wVk: VIRTUAL_KEY(0),
-                    wScan: key.unit,
+                    wVk: vk,
+                    wScan: scan,
                     dwFlags: flags,
                     time: 0,
                     dwExtraInfo: INJECTED_MARKER,
@@ -148,8 +203,7 @@ mod imp {
         }
     }
 
-    pub fn type_text(text: &str) -> Result<TypeTextResult> {
-        let keys = encode_keys(text);
+    pub fn send_keys(keys: &[EditKey]) -> Result<TypeTextResult> {
         if keys.is_empty() {
             return Ok(TypeTextResult {
                 sent: 0,
@@ -159,7 +213,7 @@ mod imp {
         let expected = u32::try_from(keys.len())
             .map_err(|_| Error::from_reason("text is too long to type in one call"))?;
         let inputs: Vec<INPUT> = keys.iter().map(to_input).collect();
-        // One call for the whole line: the OS inserts it without the user's keys in between.
+        // One call for the whole edit: the OS applies it without the user's keys in between.
         // SAFETY: `inputs` is a live slice of initialized keyboard INPUTs and the size matches.
         let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
         Ok(TypeTextResult { sent, expected })
@@ -292,10 +346,10 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use super::{ForegroundTarget, TypeTextResult};
+    use super::{EditKey, ForegroundTarget, TypeTextResult};
     use napi::bindgen_prelude::*;
 
-    pub fn type_text(_text: &str) -> Result<TypeTextResult> {
+    pub fn send_keys(_keys: &[EditKey]) -> Result<TypeTextResult> {
         Err(Error::from_reason(
             "typing into other apps is only available on Windows",
         ))
@@ -316,7 +370,20 @@ pub fn foreground_target() -> Option<ForegroundTarget> {
 /// spaces. `sent` lower than `expected` means the OS cut the line off.
 #[napi]
 pub fn type_text(text: String) -> Result<TypeTextResult> {
-    imp::type_text(&text)
+    let keys: Vec<EditKey> = encode_keys(&text)
+        .into_iter()
+        .map(EditKey::Unicode)
+        .collect();
+    imp::send_keys(&keys)
+}
+
+/// Erases `backspaces` characters before the caret with Backspace, then types `text`, all in
+/// one `SendInput` call so the user's own keys cannot land in between. Control characters in
+/// `text` become spaces. More than 1024 backspaces is refused before anything is sent.
+#[napi]
+pub fn replace_text(backspaces: u32, text: String) -> Result<TypeTextResult> {
+    let keys = encode_replace(backspaces, &text).map_err(|e| Error::from_reason(e.to_string()))?;
+    imp::send_keys(&keys)
 }
 
 #[cfg(test)]
@@ -389,6 +456,70 @@ mod tests {
     fn encode_keys_should_emit_two_events_per_utf16_unit() {
         let text = "año 😀 ok";
         assert_eq!(encode_keys(text).len(), text.encode_utf16().count() * 2);
+    }
+
+    const BS_DOWN: EditKey = EditKey::Backspace { key_up: false };
+    const BS_UP: EditKey = EditKey::Backspace { key_up: true };
+
+    fn replace(backspaces: u32, text: &str) -> Vec<EditKey> {
+        encode_replace(backspaces, text).expect("within the backspace cap")
+    }
+
+    #[test]
+    fn encode_replace_should_return_nothing_for_no_backspaces_and_no_text() {
+        assert!(replace(0, "").is_empty());
+    }
+
+    #[test]
+    fn encode_replace_should_press_and_release_each_backspace() {
+        assert_eq!(replace(2, ""), vec![BS_DOWN, BS_UP, BS_DOWN, BS_UP]);
+    }
+
+    #[test]
+    fn encode_replace_should_erase_before_typing() {
+        assert_eq!(
+            replace(1, "é"),
+            vec![
+                BS_DOWN,
+                BS_UP,
+                EditKey::Unicode(down(0xE9)),
+                EditKey::Unicode(up(0xE9)),
+            ]
+        );
+    }
+
+    #[test]
+    fn encode_replace_should_type_like_encode_keys_without_backspaces() {
+        let text = "año 😀\tok";
+        let typed: Vec<EditKey> = encode_keys(text)
+            .into_iter()
+            .map(EditKey::Unicode)
+            .collect();
+        assert_eq!(replace(0, text), typed);
+    }
+
+    #[test]
+    fn encode_replace_should_accept_the_maximum_backspaces() {
+        assert_eq!(
+            replace(MAX_BACKSPACES, "").len(),
+            MAX_BACKSPACES as usize * 2
+        );
+    }
+
+    #[test]
+    fn encode_replace_should_refuse_more_than_the_maximum_backspaces() {
+        assert_eq!(
+            encode_replace(MAX_BACKSPACES + 1, "x"),
+            Err(TooManyBackspaces(MAX_BACKSPACES + 1))
+        );
+    }
+
+    #[test]
+    fn too_many_backspaces_should_name_the_count_and_the_cap() {
+        assert_eq!(
+            TooManyBackspaces(2000).to_string(),
+            "2000 backspaces exceed the maximum of 1024"
+        );
     }
 
     #[test]

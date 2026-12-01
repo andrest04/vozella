@@ -21,12 +21,32 @@ export interface AsrResult {
  * Live moved from 3 to 6: in the second-pass spike it fixed the live word errors for about
  * 0.15-0.19 s more delay per final. Measured on Spanish TTS audio only;
  * still to be confirmed on real meeting audio.
+ *
+ * Dictation is 1 frame (160 ms of lookahead). Its words are typed while they are spoken and
+ * corrected in place, so the time to the first word matters more there than in a meeting, and
+ * it has no pass after Stop: its finals are the text it keeps. 1 is the smallest supported value
+ * above none; its accuracy against 6 is unmeasured on our audio and is checked on real speech.
  */
-export type AsrLatencyProfile = 'live' | 'offline';
+export type AsrLatencyProfile = 'live' | 'offline' | 'dictation';
 
 /** Frames of 80 ms. Only 0, 1, 3, 6 and 13 are values the model supports. */
 export function rightContextFrames(profile: AsrLatencyProfile): number {
-  return profile === 'live' ? 6 : 13;
+  switch (profile) {
+    case 'live':
+      return 6;
+    case 'dictation':
+      return 1;
+    case 'offline':
+      return 13;
+  }
+}
+
+/**
+ * True for a profile heard while the audio arrives (the meeting live pass, a dictation); false
+ * for a finished file. Engines pick their streaming policy with this, not with the profile name.
+ */
+export function isLiveProfile(profile: AsrLatencyProfile): boolean {
+  return profile !== 'offline';
 }
 
 /** Sortformer geometry in 80 ms frames. Zero means the library default; left -1 is "default". */

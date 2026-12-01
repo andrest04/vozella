@@ -24,6 +24,7 @@ import {
   pcm16ToFloat32,
   resolveTranscriptionLanguage,
   TranscriptionCancelledError,
+  uncommittedText,
   type CancelSignal,
   type DictationSpeech,
   type Logger,
@@ -534,9 +535,12 @@ export class TranscriptionController {
         runtime.dictationLive.pushFrame(pcm16ToFloat32(pcm), 16_000);
       },
       stopLive: () => runtime.dictationLive.stop(),
-      onLiveCommitted: (listener) =>
+      onLiveUpdate: (listener) =>
         runtime.dictationLive.onTranscriptUpdated((update) => {
-          listener(update.committedText);
+          listener({
+            committedText: update.committedText,
+            interimText: uncommittedText(update.displayText, update.committedText),
+          });
         }),
     };
   }

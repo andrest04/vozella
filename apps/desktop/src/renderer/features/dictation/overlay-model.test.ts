@@ -25,6 +25,7 @@ describe('dictationOverlayModel', () => {
       label: 'Listening',
       announcement: 'Listening to your microphone',
       urgent: false,
+      stop: 'press',
     });
     expect(dictationOverlayModel(listening('system'), en)?.announcement).toBe(
       'Listening to computer audio',
@@ -39,6 +40,12 @@ describe('dictationOverlayModel', () => {
     const loud = dictationOverlayModel(listening('mic', 0.9), en);
     expect(loud?.announcement).toBe(quiet?.announcement);
     expect(loud).toMatchObject({ kind: 'listening', level: 90 });
+  });
+
+  it('stops on release while the shortcut is held, and on the next press otherwise', () => {
+    expect(dictationOverlayModel(listening('mic'), en, 'held')).toMatchObject({ stop: 'release' });
+    expect(dictationOverlayModel(listening('mic'), en, 'latched')).toMatchObject({ stop: 'press' });
+    expect(dictationOverlayModel(listening('mic'), en)).toMatchObject({ stop: 'press' });
   });
 
   it('says it is transcribing', () => {

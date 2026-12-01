@@ -53,6 +53,14 @@ export type DictationStateDto = z.infer<typeof dictationStateSchema>;
  */
 export const dictationShortcutStatusSchema = z.enum(['inactive', 'registered', 'unavailable']);
 
+/**
+ * How a running dictation ends. `held`: the shortcut is held down and letting go stops it.
+ * `latched`: it keeps listening by itself (a quick tap, the toggle setting, or a command) until
+ * the shortcut is pressed again.
+ */
+export const dictationHoldSchema = z.enum(['held', 'latched']);
+export type DictationHoldDto = z.infer<typeof dictationHoldSchema>;
+
 export const dictationStatusSchema = z.object({
   state: dictationStateSchema,
   shortcut: z.object({
@@ -60,6 +68,8 @@ export const dictationStatusSchema = z.object({
     /** The resolved accelerator from Settings, held or not. */
     accelerator: z.string(),
   }),
+  /** Absent while no dictation runs. */
+  hold: dictationHoldSchema.optional(),
 });
 export type DictationStatusDto = z.infer<typeof dictationStatusSchema>;
 

@@ -25,6 +25,7 @@ import {
   systemSpeechTimer,
   TranscriptionRuntime,
   type LiveTranscriptionFailure,
+  type LiveTranscriptionUse,
 } from './transcription-runtime';
 
 const RATE = 16_000;
@@ -161,6 +162,7 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     if (options.key !== false) await keys.set(kind, 'test-key');
     const clients: { kind: CloudTranscriptionKind; client: FakeSpeechToTextClient }[] = [];
     const asked: CloudTranscriptionKind[] = [];
+    const uses: LiveTranscriptionUse[] = [];
     const streaming =
       options.streaming === undefined
         ? new FakeStreamingSpeechProvider({ phrases: ['uno dos tres cuatro'] })
@@ -184,8 +186,9 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
           clients.push({ kind, client });
           return client;
         },
-        streaming: (kind) => {
+        streaming: (kind, _settings, use) => {
           asked.push(kind);
+          uses.push(use);
           return streaming;
         },
         timer,
@@ -194,8 +197,31 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     });
     const failures: LiveTranscriptionFailure[] = [];
     runtime.onLiveFailure((failure) => failures.push(failure));
-    return { runtime, engine, settings, keys, clients, asked, failures, timer, streamingTimer };
+    return {
+      runtime,
+      engine,
+      settings,
+      keys,
+      clients,
+      asked,
+      uses,
+      failures,
+      timer,
+      streamingTimer,
+    };
   }
+
+  it('asks for a dictation session for dictation and a meeting one for the recording', async () => {
+    const { runtime, uses } = await streamingRuntime();
+    const options = { language: 'es', recordedAtMs: null, speakerDiarization: false };
+    await runtime.dictationLive.start(options);
+    runtime.dictationLive.pushFrame(new Float32Array(RATE / 2).fill(0.25), RATE);
+    await runtime.dictationLive.stop();
+    await runtime.live.start(options);
+    runtime.live.pushFrame(new Float32Array(RATE / 2).fill(0.25), RATE);
+    await runtime.live.stop();
+    expect(uses).toEqual(['dictation', 'meeting']);
+  });
 
   const startLive = (runtime: TranscriptionRuntime) =>
     runtime.live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
@@ -520,6 +546,20 @@ describe('TranscriptionRuntime: dictation', () => {
     expect(recording).toHaveLength(1);
     expect(runtime.live.isRunning).toBe(true);
     await runtime.live.stop();
+  });
+
+  it('a live dictation uses the low-latency profile it warmed, and the recording keeps its own', async () => {
+    const { runtime, engine } = setup({ cloud: false });
+    await runtime.warmDictation('stream');
+    const options = { language: 'es', recordedAtMs: null, speakerDiarization: false };
+    await runtime.dictationLive.start(options);
+    await runtime.dictationLive.stop();
+    await runtime.live.start(options);
+    await runtime.live.stop();
+    expect(engine.recognizers.map((recognizer) => recognizer.settings.latency)).toEqual([
+      'dictation',
+      'live',
+    ]);
   });
 
   it('warms the local engine once and the clip pass after it reuses the loaded recognizer', async () => {

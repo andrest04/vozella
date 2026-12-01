@@ -47,6 +47,22 @@ describe('dictation contracts', () => {
     }
   });
 
+  it('says whether the shortcut is held down or the dictation keeps listening by itself', () => {
+    const state = { status: 'listening', source: 'mic', level: 0.2 };
+    for (const hold of ['held', 'latched']) {
+      expect(dictationStatusSchema.safeParse({ state, shortcut, hold }).success, hold).toBe(true);
+    }
+    // No dictation running: no hold.
+    expect(dictationStatusSchema.safeParse({ state: { status: 'idle' }, shortcut }).success).toBe(
+      true,
+    );
+    for (const hold of ['pressed', null]) {
+      expect(dictationStatusSchema.safeParse({ state, shortcut, hold }).success, String(hold)).toBe(
+        false,
+      );
+    }
+  });
+
   it('carries the history entries', () => {
     const entry = { id: 1, text: 'hola', atMs: 5, appName: null, outcome: 'interrupted' };
     expect(dictationHistoryChanged.payload.safeParse({ entries: [entry] }).success).toBe(true);
