@@ -8,6 +8,9 @@ import type {
   CaptureSession,
   CaptureStopped,
   FileVersionInfo,
+  HoldKeyEvent,
+  HoldKeyPort,
+  HoldKeySession,
   MicrophoneDevice,
   MicrophoneDeviceSource,
   OsBuildProbe,
@@ -18,7 +21,8 @@ import type {
   TypeTextResult,
 } from '@vozella/core';
 import type { ProcessJobPort } from '../llama/process-guard';
-import type { NativeAddon, NativeSessionMonitor } from './addon';
+import type { NativeAddon, NativeKeyChord, NativeSessionMonitor } from './addon';
+import { parseKeyChord } from './key-chord';
 import type { TopLevelWindowInfo, WindowLister } from './window-scanner';
 
 /** Adapter: audio capture through the Rust addon. */
@@ -188,6 +192,47 @@ export class NativeTextInjector implements TextInjectorPort {
   typeText(text: string): TypeTextResult {
     const r = this.addon.typeText(text);
     return { sent: r.sent, expected: r.expected };
+  }
+}
+
+/** The chord of an accelerator, or an error saying it cannot be held. */
+export function holdableChord(accelerator: string): NativeKeyChord {
+  const chord = parseKeyChord(accelerator);
+  if (!chord) throw new Error(`the shortcut "${accelerator}" cannot be held`);
+  return chord;
+}
+
+const HOLD_KEY_EVENTS: ReadonlySet<string> = new Set<HoldKeyEvent>(['down', 'up', 'escape']);
+
+const isHoldKeyEvent = (event: string): event is HoldKeyEvent => HOLD_KEY_EVENTS.has(event);
+
+/** Adapter: hold-to-talk through the Rust addon's low-level keyboard hook. */
+export class NativeHoldKey implements HoldKeyPort {
+  constructor(
+    private readonly addon: NativeAddon,
+    private readonly onError: (error: Error) => void = () => undefined,
+  ) {}
+
+  start(accelerator: string, onEvent: (event: HoldKeyEvent) => void): HoldKeySession {
+    let stopped = false;
+    const handle = this.addon.startKeyHook(holdableChord(accelerator), (error, event) => {
+      // An event queued by the hook thread can arrive after stop; it is dropped.
+      if (stopped) return;
+      if (error) {
+        this.onError(error);
+        return;
+      }
+      if (isHoldKeyEvent(event)) onEvent(event);
+    });
+    return {
+      setAccelerator: (next) => handle.setChord(holdableChord(next)),
+      setEscapeCapture: (on) => handle.setEscapeCapture(on),
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        handle.stop();
+      },
+    };
   }
 }
 

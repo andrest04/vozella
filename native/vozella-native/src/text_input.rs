@@ -94,6 +94,10 @@ pub(crate) fn is_blocked(own_level: Option<u32>, target_level: Option<u32>) -> b
     }
 }
 
+/// Tags every event we inject (`dwExtraInfo`), so our own keys can be told apart later: the
+/// keyboard hook ignores them.
+pub(crate) const INJECTED_MARKER: usize = 0x564F_5A41;
+
 /// File name of a full image path, extension kept.
 pub(crate) fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
@@ -101,7 +105,10 @@ pub(crate) fn file_name(path: &str) -> &str {
 
 #[cfg(windows)]
 mod imp {
-    use super::{encode_keys, file_name, is_blocked, ForegroundTarget, TypeTextResult, UnicodeKey};
+    use super::{
+        encode_keys, file_name, is_blocked, ForegroundTarget, TypeTextResult, UnicodeKey,
+        INJECTED_MARKER,
+    };
     use napi::bindgen_prelude::*;
     use windows::core::PWSTR;
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -121,9 +128,6 @@ mod imp {
         GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId, GUITHREADINFO,
         GUI_INMENUMODE, GUI_POPUPMENUMODE, GUI_SYSTEMMENUMODE,
     };
-
-    /// Tags every event we inject (`dwExtraInfo`), so our own keys can be told apart later.
-    const INJECTED_MARKER: usize = 0x564F_5A41;
 
     const MODIFIERS: [VIRTUAL_KEY; 5] = [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN];
 

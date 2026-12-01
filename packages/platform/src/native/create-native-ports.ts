@@ -2,6 +2,7 @@ import type {
   AudioCapturePort,
   AudioFileDecoder,
   AudioSessionSource,
+  HoldKeyPort,
   MicrophoneDeviceSource,
   OsBuildProbe,
   ProcessInfoProvider,
@@ -17,12 +18,14 @@ import {
   FakeProcessInfo,
 } from '../fakes/fake-audio-devices';
 import type { ProcessJobPort } from '../llama/process-guard';
+import { FakeHoldKey } from '../fakes/fake-hold-key';
 import { FakeTextInjector } from '../fakes/fake-text-injector';
 import { FakeWindowLister } from '../fakes/fake-window-scanner';
 import { loadNativeAddon } from './addon';
 import {
   NativeAudioCapture,
   NativeAudioSessionSource,
+  NativeHoldKey,
   NativeMicrophoneDevices,
   NativeOsBuild,
   NativeProcessJob,
@@ -49,6 +52,8 @@ export interface NativePorts {
   readonly windowScan: WindowScanPort;
   /** Types text into the focused field of another app. */
   readonly textInjector: TextInjectorPort;
+  /** Hold-to-talk key hook; nothing is installed until a session starts. */
+  readonly holdKey: HoldKeyPort;
 }
 
 export type NativePortsOptions =
@@ -77,6 +82,7 @@ export function createNativePorts(options: NativePortsOptions): NativePorts {
       processJob: undefined,
       windowScan: new WindowScanner(new FakeWindowLister()),
       textInjector: new FakeTextInjector(),
+      holdKey: new FakeHoldKey(),
     };
   }
   const addon = loadNativeAddon(options.addonPath, options.load);
@@ -92,5 +98,6 @@ export function createNativePorts(options: NativePortsOptions): NativePorts {
     processJob: addon.platformSupported() ? new NativeProcessJob(addon) : undefined,
     windowScan: new WindowScanner(new NativeWindowLister(addon), options.onError),
     textInjector: new NativeTextInjector(addon),
+    holdKey: new NativeHoldKey(addon, options.onError),
   };
 }
