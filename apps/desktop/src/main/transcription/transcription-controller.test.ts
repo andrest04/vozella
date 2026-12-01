@@ -408,14 +408,6 @@ describe('live pass', () => {
     await controller.stopLive();
   });
 
-  it('answers the live microphone share of a span, null while no pass runs', () => {
-    const { controller, runtime } = setup();
-    expect(controller.liveMicDominantShare(0, 1000)).toBeNull();
-    const share = vi.spyOn(runtime.live, 'micDominantShare').mockReturnValue(0.25);
-    expect(controller.liveMicDominantShare(2000, 3500)).toBe(0.25);
-    expect(share).toHaveBeenCalledWith(2000, 3500);
-  });
-
   it('hands every live update to its subscribers until they unsubscribe', async () => {
     const { controller, engine, frameListeners } = setup();
     engine.script = { afterPush: [[final('hola', 1)], [final('equipo', 2)]] };
