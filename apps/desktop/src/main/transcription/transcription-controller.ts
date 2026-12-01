@@ -25,6 +25,7 @@ import {
   resolveTranscriptionLanguage,
   TranscriptionCancelledError,
   type CancelSignal,
+  type DictationSpeech,
   type Logger,
   type MeetingBusyRegistry,
   type MeetingRecord,
@@ -174,6 +175,7 @@ export class TranscriptionController {
     this.unsubscribeFrames?.();
     this.unsubscribeUpdates?.();
     for (const dispose of this.disposers) dispose();
+    void this.deps.runtime.disposeDictation().catch(() => undefined);
   }
 
   // ------------------------------------------------------------------ status
@@ -501,6 +503,50 @@ export class TranscriptionController {
       ...(run.onProgress ? { onProgress: run.onProgress } : {}),
       ...(run.cancel ? { cancel: run.cancel } : {}),
     });
+  }
+
+  // ---------------------------------------------------------------- dictation
+
+  /**
+   * Dictation's speech port: the engine selected in Settings, through the runtime's dictation
+   * passes. Nothing here broadcasts or reaches the recording's live pass; the language is the
+   * saved one and speaker labels are always off (dictated text has no speakers).
+   */
+  dictationSpeech(): DictationSpeech {
+    const { runtime, settings, logger } = this.deps;
+    const language = async (): Promise<string | null> =>
+      resolveTranscriptionLanguage(await settings.load());
+    return {
+      isReady: async () => (await runtime.dictationEngine()).isReady(),
+      warm: (mode) => {
+        runtime.warmDictation(mode).catch((error: unknown) => {
+          logger.warn('could not warm the dictation engine', { error: messageOf(error) });
+        });
+      },
+      transcribeFile: async (audioPath, cancel) =>
+        runtime.dictationOffline.transcribe({
+          audioPath,
+          language: await language(),
+          recordedAtMs: null,
+          speakerDiarization: false,
+          cancel,
+        }),
+      startLive: async () => {
+        await runtime.dictationLive.start({
+          language: await language(),
+          recordedAtMs: null,
+          speakerDiarization: false,
+        });
+      },
+      pushLive: (pcm) => {
+        runtime.dictationLive.pushFrame(pcm16ToFloat32(pcm), 16_000);
+      },
+      stopLive: () => runtime.dictationLive.stop(),
+      onLiveCommitted: (listener) =>
+        runtime.dictationLive.onTranscriptUpdated((update) => {
+          listener(update.committedText);
+        }),
+    };
   }
 
   // ---------------------------------------------------------- re-transcription
