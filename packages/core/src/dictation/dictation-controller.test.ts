@@ -10,6 +10,7 @@ import {
   type DictationClip,
   type DictationStartOptions,
 } from './dictation-capture';
+import { DICTATION_BACKLOG_MS } from './dictation-backlog';
 import {
   DICTATION_HISTORY_LIMIT,
   DictationController,
@@ -108,8 +109,11 @@ class FakeStream implements DictationStream {
   push(pcm: Uint8Array): void {
     this.pushed.push(pcm);
   }
+  /** How many pushes came before the first finish. */
+  pushedBeforeFinish: number | null = null;
   finish(): Promise<void> {
     this.finished += 1;
+    this.pushedBeforeFinish ??= this.pushed.length;
     for (const line of this.atFinish) this.onLine(line);
     return Promise.resolve();
   }
@@ -131,6 +135,8 @@ class FakeTranscriber {
   cancel: CancelSignal | null = null;
   streams: FakeStream[] = [];
   streamError: Error | null = null;
+  /** The session opens when this resolves: an engine still loading its model. */
+  streamGate: Promise<void> | null = null;
 
   isReady(): Promise<boolean> {
     return Promise.resolve(this.ready);
@@ -146,11 +152,12 @@ class FakeTranscriber {
     if (this.result instanceof Error) throw this.result;
     return this.result;
   }
-  startStream(onLine: (text: string) => void): Promise<DictationStream> {
-    if (this.streamError) return Promise.reject(this.streamError);
+  async startStream(onLine: (text: string) => void): Promise<DictationStream> {
+    if (this.streamGate) await this.streamGate;
+    if (this.streamError) throw this.streamError;
     const stream = new FakeStream(onLine);
     this.streams.push(stream);
-    return Promise.resolve(stream);
+    return stream;
   }
   get stream(): FakeStream {
     const stream = this.streams.at(-1);
@@ -186,6 +193,7 @@ async function setup(settings: Partial<AppSettings> = {}) {
   const injector = new FakeInjector();
   const timers = new ManualTimers();
   let now = 1_000;
+  const dropped: number[] = [];
   const controller = new DictationController({
     capture,
     transcriber,
@@ -193,10 +201,11 @@ async function setup(settings: Partial<AppSettings> = {}) {
     settings: store,
     timers,
     nowMs: () => (now += 1000),
+    onBacklogDropped: (droppedMs) => dropped.push(droppedMs),
   });
   const states: DictationState[] = [];
   controller.onState((state) => states.push(state));
-  return { controller, capture, transcriber, injector, timers, states, store };
+  return { controller, capture, transcriber, injector, timers, states, store, dropped };
 }
 
 describe('DictationController: starting', () => {
@@ -497,6 +506,106 @@ describe('DictationController: a streamed dictation (all computer audio, one app
     stream.line('tarde');
     expect(stream.cancelled).toBe(1);
     expect(injector.typed).toEqual([]);
+  });
+});
+
+describe('DictationController: audio heard while the engine loads', () => {
+  /** `ms` of PCM16 16 kHz mono, every byte `fill`. */
+  const audio = (ms: number, fill: number): Uint8Array => new Uint8Array(ms * 32).fill(fill);
+  const joined = (...parts: Uint8Array[]): Uint8Array => {
+    const all = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+    let offset = 0;
+    for (const part of parts) {
+      all.set(part, offset);
+      offset += part.byteLength;
+    }
+    return all;
+  };
+
+  it('feeds the frames heard before the engine was ready first, in order, then the live ones', async () => {
+    const { controller, capture, transcriber, dropped } = await setup({
+      dictationSource: 'app',
+      dictationAppExePath: 'C:/Apps/Zoom.exe',
+      dictationAppName: 'Zoom',
+    });
+    const loaded = openable();
+    transcriber.streamGate = loaded.promise;
+    const starting = controller.toggle();
+    await flush();
+    const [a, b, c] = [audio(20, 1), audio(20, 2), audio(20, 3)];
+    capture.frame(a);
+    capture.frame(b);
+    capture.frame(c);
+    expect(transcriber.streams).toHaveLength(0);
+    loaded.open();
+    await starting;
+    // One push: the live pass queues a few frames only, a single piece is never cut short.
+    expect(transcriber.stream.pushed).toEqual([joined(a, b, c)]);
+    const d = audio(20, 4);
+    capture.frame(d);
+    expect(transcriber.stream.pushed).toEqual([joined(a, b, c), d]);
+    expect(dropped).toEqual([]);
+  });
+
+  it(`keeps at most ${String(DICTATION_BACKLOG_MS)} ms, drops the oldest past it, and reports the drop once`, async () => {
+    const { controller, capture, transcriber, dropped } = await setup({
+      dictationSource: 'system',
+    });
+    const loaded = openable();
+    transcriber.streamGate = loaded.promise;
+    const starting = controller.toggle();
+    await flush();
+    const seconds = DICTATION_BACKLOG_MS / 1000 + 2;
+    const frames = Array.from({ length: seconds }, (_, i) => audio(1000, i + 1));
+    for (const frame of frames) capture.frame(frame);
+    loaded.open();
+    await starting;
+    expect(transcriber.stream.pushed).toEqual([joined(...frames.slice(2))]);
+    expect(dropped).toEqual([2000]);
+  });
+
+  it('a stop pressed while the engine loads feeds what was heard before the session finishes', async () => {
+    const { controller, capture, transcriber } = await setup({ dictationSource: 'system' });
+    const loaded = openable();
+    transcriber.streamGate = loaded.promise;
+    const starting = controller.toggle();
+    await flush();
+    capture.frame(audio(20, 7));
+    const stopping = controller.toggle();
+    loaded.open();
+    await Promise.all([starting, stopping]);
+    await flush();
+    expect(transcriber.stream.pushed).toEqual([audio(20, 7)]);
+    expect(transcriber.stream.pushedBeforeFinish).toBe(1);
+  });
+
+  it('Esc while the engine loads drops what was held: nothing reaches the engine', async () => {
+    const { controller, capture, transcriber } = await setup({ dictationSource: 'system' });
+    const loaded = openable();
+    transcriber.streamGate = loaded.promise;
+    const starting = controller.toggle();
+    await flush();
+    capture.frame(audio(20, 7));
+    await controller.cancel();
+    loaded.open();
+    await starting;
+    expect(transcriber.stream.pushed).toEqual([]);
+    expect(transcriber.stream.cancelled).toBe(1);
+  });
+
+  it('a microphone dictation holds nothing back: its whole clip is transcribed at the stop', async () => {
+    const { controller, capture, transcriber, injector } = await setup();
+    const opened = openable();
+    capture.startGate = opened.promise;
+    const starting = controller.toggle();
+    await flush();
+    capture.frame(audio(20, 7));
+    opened.open();
+    await starting;
+    await controller.toggle();
+    expect(transcriber.streams).toHaveLength(0);
+    expect(transcriber.clips).toEqual([capture.clip]);
+    expect(injector.typed).toEqual(['hola mundo']);
   });
 });
 
