@@ -19,4 +19,4 @@ export * from './live-copilot';
 export * from './shell';
 export * from './youtube';
 export * from './text';
-export * from './cursor-typing';
+export * from './dictation';

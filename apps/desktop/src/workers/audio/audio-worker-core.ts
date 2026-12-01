@@ -155,14 +155,30 @@ export function createAudioWorker(deps: AudioWorkerDeps): (raw: unknown) => Prom
           deps.post({ type: 'error', message: 'capture already running' });
           return;
         }
-        session = await getPorts().audio.start(command.source, (frame) => {
-          deps.post({
-            type: 'frame',
-            pcm: frame.pcm,
-            tsMs: frame.tsMs,
-            synthesized: frame.synthesized,
-          });
-        });
+        // Filled once the device is open; the stop callback can only compare after that.
+        const opened: { session?: CaptureSession } = {};
+        const started = await getPorts().audio.start(
+          command.source,
+          (frame) => {
+            deps.post({
+              type: 'frame',
+              pcm: frame.pcm,
+              tsMs: frame.tsMs,
+              synthesized: frame.synthesized,
+            });
+          },
+          (error) => {
+            // A capture that ended by itself (device unplugged, app closed) frees the slot and says
+            // why; the host hands the message to the capture's listener.
+            if (error === null || opened.session === undefined || session !== opened.session) {
+              return;
+            }
+            session = undefined;
+            deps.post({ type: 'error', message: error.message });
+          },
+        );
+        opened.session = started;
+        session = started;
         deps.post({ type: 'started' });
         return;
       }

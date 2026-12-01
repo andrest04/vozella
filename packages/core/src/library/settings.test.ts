@@ -4,11 +4,13 @@ import {
   applySettingsPatch,
   parseSettingsJson,
   readSettings,
-  DEFAULT_CURSOR_TYPING_SHORTCUT,
+  DEFAULT_DICTATION_SHORTCUT,
+  resolveDictationAppTarget,
+  resolveDictationMicrophoneDeviceId,
+  resolveDictationShortcut,
+  resolveDictationSource,
   resolveClaudeEffort,
   resolveClaudeModelId,
-  resolveCursorTypingShortcut,
-  resolveCursorTypingSource,
   resolveCodexEffort,
   resolveCodexModelId,
   resolveLiveQuestionsMode,
@@ -58,9 +60,13 @@ describe('defaults', () => {
       cloudTranscriptionModelId: null,
       customNoteTemplate: null,
       openAtLogin: false,
-      cursorTypingEnabled: true,
-      cursorTypingShortcut: null,
-      cursorTypingSource: null,
+      dictationEnabled: true,
+      dictationShortcut: null,
+      dictationSource: null,
+      dictationAppExePath: null,
+      dictationAppName: null,
+      dictationMicrophoneDeviceId: null,
+      dictationSoundsEnabled: true,
     });
   });
 
@@ -412,58 +418,189 @@ describe('resolveLiveQuestionsMode', () => {
   });
 });
 
-describe('type at cursor settings', () => {
+describe('dictation settings', () => {
   it('a file written before them loads the defaults and keeps its property set', () => {
     const old = serializeSettings({ uiLanguage: 'es', openAtLogin: true });
-    expect(old).not.toContain('cursorTyping');
+    expect(old).not.toContain('dictation');
     const { raw, settings } = parseSettingsJson(old);
-    expect(settings.cursorTypingEnabled).toBe(true);
-    expect(resolveCursorTypingShortcut(settings)).toBe('CommandOrControl+Alt+Space');
-    expect(resolveCursorTypingSource(settings)).toBe('others');
+    expect(settings.dictationEnabled).toBe(true);
+    expect(settings.dictationSoundsEnabled).toBe(true);
+    expect(resolveDictationShortcut(settings)).toBe(DEFAULT_DICTATION_SHORTCUT);
+    expect(resolveDictationSource(settings)).toBe('mic');
+    expect(resolveDictationAppTarget(settings)).toBeNull();
+    expect(resolveDictationMicrophoneDeviceId(settings)).toBeNull();
     expect(serializeSettings(raw)).toBe(old);
     expect(
       serializeSettings(
         applySettingsPatch(raw, {
-          cursorTypingEnabled: true,
-          cursorTypingShortcut: null,
-          cursorTypingSource: null,
+          dictationEnabled: true,
+          dictationShortcut: null,
+          dictationSource: null,
+          dictationAppExePath: null,
+          dictationAppName: null,
+          dictationMicrophoneDeviceId: null,
+          dictationSoundsEnabled: true,
         }),
       ),
     ).toBe(old);
   });
 
-  it('turning it off is written and round-trips', () => {
-    const text = serializeSettings(applySettingsPatch({}, { cursorTypingEnabled: false }));
-    expect(text).toContain('"cursorTypingEnabled": false');
-    expect(parseSettingsJson(text).settings.cursorTypingEnabled).toBe(false);
-    expect(readSettings({ cursorTypingEnabled: 'no' }).cursorTypingEnabled).toBe(true);
+  it('the default shortcut avoids Ctrl+Alt, which is AltGr on European layouts', () => {
+    expect(DEFAULT_DICTATION_SHORTCUT).toBe('CommandOrControl+Shift+Space');
+    expect(DEFAULT_DICTATION_SHORTCUT).not.toMatch(/Alt/);
   });
 
-  it('a chosen shortcut and source are written once set and round-trip', () => {
+  it('chosen values are written once set and round-trip', () => {
     const text = serializeSettings(
       applySettingsPatch(
         { futureThing: 1 },
-        { cursorTypingShortcut: 'Ctrl+Shift+T', cursorTypingSource: 'all' },
+        {
+          dictationEnabled: false,
+          dictationShortcut: 'Alt+F9',
+          dictationSource: 'app',
+          dictationAppExePath: 'C:\\Apps\\Zoom.exe',
+          dictationAppName: 'Zoom',
+          dictationMicrophoneDeviceId: 'mic-2',
+          dictationSoundsEnabled: false,
+        },
       ),
     );
     const { settings } = parseSettingsJson(text);
-    expect(resolveCursorTypingShortcut(settings)).toBe('Ctrl+Shift+T');
-    expect(resolveCursorTypingSource(settings)).toBe('all');
-    expect(text.indexOf('futureThing')).toBeGreaterThan(text.indexOf('cursorTypingSource'));
+    expect(settings.dictationEnabled).toBe(false);
+    expect(settings.dictationSoundsEnabled).toBe(false);
+    expect(resolveDictationShortcut(settings)).toBe('Alt+F9');
+    expect(resolveDictationSource(settings)).toBe('app');
+    expect(resolveDictationAppTarget(settings)).toEqual({
+      exePath: 'C:\\Apps\\Zoom.exe',
+      name: 'Zoom',
+    });
+    expect(resolveDictationMicrophoneDeviceId(settings)).toBe('mic-2');
+    expect(text.indexOf('futureThing')).toBeGreaterThan(text.indexOf('dictationSoundsEnabled'));
   });
 
-  it('a blank shortcut and an unknown source resolve to the defaults', () => {
-    expect(DEFAULT_CURSOR_TYPING_SHORTCUT).toBe('CommandOrControl+Alt+Space');
+  it('blank or unknown values resolve to the defaults', () => {
     for (const shortcut of ['', '   ']) {
-      expect(resolveCursorTypingShortcut({ ...defaults, cursorTypingShortcut: shortcut })).toBe(
-        DEFAULT_CURSOR_TYPING_SHORTCUT,
+      expect(resolveDictationShortcut({ ...defaults, dictationShortcut: shortcut })).toBe(
+        DEFAULT_DICTATION_SHORTCUT,
       );
     }
-    expect(resolveCursorTypingShortcut({ ...defaults, cursorTypingShortcut: ' Alt+F9 ' })).toBe(
-      'Alt+F9',
-    );
-    for (const source of ['All', 'everyone', '']) {
-      expect(resolveCursorTypingSource({ ...defaults, cursorTypingSource: source })).toBe('others');
+    expect(resolveDictationShortcut({ ...defaults, dictationShortcut: ' Alt+F9 ' })).toBe('Alt+F9');
+    for (const source of ['Mic', 'all', '', 'process']) {
+      expect(resolveDictationSource({ ...defaults, dictationSource: source })).toBe('mic');
     }
+    expect(resolveDictationSource({ ...defaults, dictationSource: 'system' })).toBe('system');
+    expect(
+      resolveDictationMicrophoneDeviceId({ ...defaults, dictationMicrophoneDeviceId: ' ' }),
+    ).toBe(null);
+    expect(
+      resolveDictationAppTarget({
+        ...defaults,
+        dictationAppExePath: ' ',
+        dictationAppName: 'Zoom',
+      }),
+    ).toBeNull();
+    // A name is optional: the file name stands in for it.
+    expect(
+      resolveDictationAppTarget({
+        ...defaults,
+        dictationAppExePath: 'C:\\Apps\\Teams.exe',
+        dictationAppName: null,
+      }),
+    ).toEqual({ exePath: 'C:\\Apps\\Teams.exe', name: 'Teams.exe' });
+  });
+
+  describe('migration from type at cursor', () => {
+    it('carries a turned-off type at cursor and its chosen shortcut over', () => {
+      const old = JSON.stringify({ cursorTypingEnabled: false, cursorTypingShortcut: 'Ctrl+F8' });
+      const { settings } = parseSettingsJson(old);
+      expect(settings.dictationEnabled).toBe(false);
+      expect(resolveDictationShortcut(settings)).toBe('Ctrl+F8');
+    });
+
+    it('keeps the old default shortcut when the user chose it', () => {
+      const { settings } = parseSettingsJson(
+        JSON.stringify({ cursorTypingShortcut: 'CommandOrControl+Alt+Space' }),
+      );
+      expect(resolveDictationShortcut(settings)).toBe('CommandOrControl+Alt+Space');
+      expect(settings.dictationEnabled).toBe(true);
+    });
+
+    it('reads the old keys in any case', () => {
+      const settings = readSettings({ CURSORTYPINGENABLED: false, cursortypingshortcut: 'F9' });
+      expect(settings.dictationEnabled).toBe(false);
+      expect(settings.dictationShortcut).toBe('F9');
+    });
+
+    it('a blank old shortcut or an unset type at cursor carries nothing', () => {
+      const settings = readSettings({ cursorTypingEnabled: true, cursorTypingShortcut: '  ' });
+      expect(settings.dictationEnabled).toBe(true);
+      expect(settings.dictationShortcut).toBeNull();
+    });
+
+    it('dictation fields already in the file win over the old ones', () => {
+      const settings = readSettings({
+        cursorTypingEnabled: false,
+        cursorTypingShortcut: 'Ctrl+F8',
+        dictationEnabled: true,
+        dictationShortcut: null,
+      });
+      expect(settings.dictationEnabled).toBe(true);
+      expect(settings.dictationShortcut).toBeNull();
+    });
+
+    it('a later change back to the default survives a save and a reload', () => {
+      const migrated = parseSettingsJson(
+        JSON.stringify({ cursorTypingEnabled: false, cursorTypingShortcut: 'Ctrl+F8' }),
+      );
+      const saved = serializeSettings(
+        applySettingsPatch(migrated.raw, { dictationEnabled: true, dictationShortcut: null }),
+      );
+      const { settings } = parseSettingsJson(saved);
+      expect(settings.dictationEnabled).toBe(true);
+      expect(resolveDictationShortcut(settings)).toBe(DEFAULT_DICTATION_SHORTCUT);
+    });
+
+    it('the migrated values are written on the next save', () => {
+      const migrated = parseSettingsJson(JSON.stringify({ cursorTypingEnabled: false }));
+      const saved = serializeSettings(migrated.raw);
+      expect(saved).toContain('"dictationEnabled": false');
+    });
+
+    it('the old keys are no settings of their own but stay in the file, after the known ones', () => {
+      const old = JSON.stringify({
+        cursorTypingEnabled: false,
+        cursorTypingShortcut: 'Ctrl+F8',
+        cursorTypingSource: 'all',
+      });
+      const { raw, settings } = parseSettingsJson(old);
+      expect(Object.keys(settings).filter((key) => key.startsWith('cursorTyping'))).toEqual([]);
+      const saved = serializeSettings(applySettingsPatch(raw, { uiLanguage: 'en' }));
+      const doc = parseObject(saved);
+      expect(doc).toMatchObject({
+        cursorTypingEnabled: false,
+        cursorTypingShortcut: 'Ctrl+F8',
+        cursorTypingSource: 'all',
+        dictationEnabled: false,
+        dictationShortcut: 'Ctrl+F8',
+      });
+      expect(saved.indexOf('cursorTypingEnabled')).toBeGreaterThan(
+        saved.indexOf('dictationSoundsEnabled'),
+      );
+    });
+
+    it('a patch naming an old key changes nothing', () => {
+      const raw = { cursorTypingEnabled: false };
+      expect(
+        applySettingsPatch(raw, { cursorTypingEnabled: true } as unknown as Partial<AppSettings>),
+      ).toEqual(raw);
+    });
+
+    it('old keys of the wrong type read without error and carry nothing', () => {
+      const { settings } = parseSettingsJson(
+        JSON.stringify({ cursorTypingEnabled: 'no', cursorTypingShortcut: 5 }),
+      );
+      expect(settings.dictationEnabled).toBe(true);
+      expect(settings.dictationShortcut).toBeNull();
+    });
   });
 });

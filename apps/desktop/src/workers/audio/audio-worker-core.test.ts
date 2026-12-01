@@ -38,6 +38,26 @@ describe('audio worker core', () => {
     if (stopped?.type === 'stopped') expect(stopped.stats.frames).toBeGreaterThanOrEqual(4);
   });
 
+  it('opens the chosen microphone by its device id', async () => {
+    const audio = new FakeAudioCapture();
+    const { events, handle } = setup(() => ({ ...createNativePorts({ fake: true }), audio }));
+    await handle({ type: 'start', source: { kind: 'mic', deviceId: 'mic-2' } });
+    expect(events).toEqual([{ type: 'started' }]);
+    expect(audio.started).toEqual([{ kind: 'mic', deviceId: 'mic-2' }]);
+    await handle({ type: 'stop' });
+  });
+
+  it('a capture that ends by itself reports why and frees the slot', async () => {
+    const audio = new FakeAudioCapture({ endWithErrorAfterMs: 50 });
+    const { events, handle } = setup(() => ({ ...createNativePorts({ fake: true }), audio }));
+    await handle({ type: 'start', source: { kind: 'system' } });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(events.at(-1)).toEqual({ type: 'error', message: 'The audio device was lost.' });
+    await handle({ type: 'start', source: { kind: 'system' } });
+    expect(events.at(-1)).toEqual({ type: 'started' });
+    await handle({ type: 'stop' });
+  });
+
   it('refuses a second start', async () => {
     const { events, handle } = setup();
     await handle({ type: 'start', source: { kind: 'mic' } });

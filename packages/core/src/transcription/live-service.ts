@@ -58,10 +58,8 @@ interface Session {
   readonly recognizer: AsrRecognizer;
   readonly stream: AsrStream;
   readonly accumulator: StreamingTranscriptAccumulator;
-  /** Microphone activity in engine time. The accumulator reads it only while speaker labels run. */
-  readonly micActivity: MicActivityRecorder;
-  /** Some frame that reached the engine carried source levels. */
-  levelsSeen: boolean;
+  /** Microphone activity in engine time, recorded only while speaker labels run; else null. */
+  readonly micActivity: MicActivityRecorder | null;
   readonly queue: Frame[];
   wake: (() => void) | null;
   closed: boolean;
@@ -128,16 +126,13 @@ export class LiveTranscriptionService {
         await created.recognizer.dispose().catch(() => undefined);
         throw error;
       }
-      const micActivity = new MicActivityRecorder();
+      // Only speaker labels name `[ You ]`; without them the transcript stays untagged.
+      const micActivity = created.diarization ? new MicActivityRecorder() : null;
       const session: Session = {
         recognizer: created.recognizer,
         stream,
-        // Only speaker labels name `[ You ]`; without them the transcript stays untagged.
-        accumulator: new StreamingTranscriptAccumulator(options.recordedAtMs, {
-          micActivity: created.diarization ? micActivity : null,
-        }),
+        accumulator: new StreamingTranscriptAccumulator(options.recordedAtMs, { micActivity }),
         micActivity,
-        levelsSeen: false,
         queue: [],
         wake: null,
         closed: false,
@@ -166,17 +161,6 @@ export class LiveTranscriptionService {
     }
     session.queue.push(frame);
     session.wake?.();
-  }
-
-  /**
-   * How much of a span (engine time, ms) the microphone dominated, 0..1, whatever the speaker
-   * labels setting. Type at cursor reads it to tell the local user's lines from the others'.
-   * Reads only the current session: null when none runs or no frame has carried levels yet.
-   */
-  micDominantShare(startMs: number, endMs: number): number | null {
-    const session = this.session;
-    if (!session?.levelsSeen) return null;
-    return session.micActivity.dominantShare(startMs, endMs);
   }
 
   /** Commits the leftover interim, closes the engine objects and returns the committed text. */
@@ -264,8 +248,7 @@ export class LiveTranscriptionService {
       }
       let changed = false;
       // Recorded when the frame reaches the engine, so a dropped frame shifts neither timeline.
-      recordLevels(session.micActivity, frame);
-      if (frame.levels !== undefined && frame.levels.length > 0) session.levelsSeen = true;
+      if (session.micActivity) recordLevels(session.micActivity, frame);
       try {
         await session.stream.push(frame.samples, frame.sampleRate);
         for (const result of await session.stream.pullAvailable()) {

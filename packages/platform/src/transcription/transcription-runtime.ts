@@ -3,14 +3,18 @@ import {
   CLOUD_TRANSCRIPTION_ENGINES,
   CloudRequestPacer,
   CloudSpeechEngineProvider,
+  DICTATION_KEEP_WARM_MS,
   isFatalSpeechFailure,
   LiveTranscriptionService,
   LocalSpeechEngineProvider,
+  MEETING_GEOMETRY,
   NemoSpeechRecognizerFactory,
   resolveTranscriptionEngine,
+  STREAMING_GEOMETRY,
   StreamingSpeechEngineProvider,
   TranscriptionEngineInstaller,
   TranscriptionService,
+  WarmRecognizerPool,
   type ApiKeyStore,
   type AppSettings,
   type AsrEngine,
@@ -19,6 +23,8 @@ import {
   type CloudSpeechTimer,
   type CloudTranscriptionEngine,
   type CloudTranscriptionKind,
+  type CreateRecognizerOptions,
+  type DictationMode,
   type EngineModelStore,
   type HardwareProfile,
   type Logger,
@@ -29,6 +35,7 @@ import {
   type SpeechEngineProvider,
   type SpeechToTextClient,
   type StreamingSpeechProvider,
+  type WarmTimers,
 } from '@vozella/core';
 import { SidecarMicActivityReader } from './mic-activity-sidecar';
 import { NemotronModelStore, type ModelStoreOptions } from './model-store';
@@ -106,7 +113,26 @@ export interface TranscriptionRuntimeOptions {
    * whatever clock the uploads use.
    */
   readonly liveStopWait?: CloudSpeechTimer['wait'];
+  /** The keep-warm clock of dictation's local engine. Tests replace it; the app uses `setTimeout`. */
+  readonly dictationTimers?: WarmTimers;
 }
+
+/** Real time for the keep-warm wait; it never keeps the process alive on its own. */
+const systemWarmTimers: WarmTimers = {
+  after: (ms, run) => {
+    const timer = setTimeout(run, ms);
+    timer.unref();
+    return () => {
+      clearTimeout(timer);
+    };
+  },
+};
+
+/** The recognizer profile of each dictation mode: a clip is transcribed whole, a stream live. */
+const DICTATION_PROFILES: Readonly<Record<DictationMode, CreateRecognizerOptions>> = {
+  clip: { enableDiarization: false, geometry: MEETING_GEOMETRY, latency: 'offline' },
+  stream: { enableDiarization: false, geometry: STREAMING_GEOMETRY, latency: 'live' },
+};
 
 /** A live pass on a cloud engine ended early: which engine, and the failure the provider gave. */
 export interface LiveTranscriptionFailure {
@@ -131,6 +157,16 @@ export class TranscriptionRuntime {
   readonly local: SpeechEngineProvider;
   readonly offline: TranscriptionService;
   readonly live: LiveTranscriptionService;
+  /**
+   * Dictation's own passes, apart from the recording's. Their own instances, not the recording's
+   * live pass: that one has a single session, so a dictation would end a running take's live text,
+   * and its updates go to the meeting windows. These report no engine status and no live failure,
+   * and the local engine they use is kept loaded between dictations by `dictationWarm`.
+   */
+  readonly dictationLive: LiveTranscriptionService;
+  readonly dictationOffline: TranscriptionService;
+  private readonly dictationWarm: WarmRecognizerPool;
+  private readonly dictationLocal: SpeechEngineProvider;
 
   constructor(private readonly options: TranscriptionRuntimeOptions) {
     this.models =
@@ -183,6 +219,73 @@ export class TranscriptionRuntime {
           ? options.liveStopWait(ms, cancel)
           : systemSpeechTimer.wait(ms, cancel),
     });
+
+    // Dictation: a factory without the status, so the backend the meeting pages show stays the
+    // recording's; the local recognizer stays loaded a few minutes after the last dictation,
+    // except while the recording's live pass holds its own copy on the GPU.
+    this.dictationWarm = new WarmRecognizerPool({
+      source: new NemoSpeechRecognizerFactory({
+        engine: options.engine,
+        models: this.models,
+        runtimes: this.runtimes,
+        hardware: options.hardware,
+      }),
+      timers: options.dictationTimers ?? systemWarmTimers,
+      keepWarmMs: () => (this.live.isRunning ? 0 : DICTATION_KEEP_WARM_MS),
+      onError: (error) => {
+        options.logger.warn('dictation engine warm-up failed', { error: String(error) });
+      },
+    });
+    this.dictationLocal = new LocalSpeechEngineProvider({
+      installer: this.installer,
+      factory: this.dictationWarm,
+    });
+    const dictationSelected: RecognizerSource = {
+      create: async (create) => (await this.dictationEngine()).create(create),
+    };
+    this.dictationOffline = new TranscriptionService({
+      factory: dictationSelected,
+      audio: options.audio ?? new WavFrameReader(),
+    });
+    this.dictationLive = new LiveTranscriptionService({
+      factory: dictationSelected,
+      onError: (error) => {
+        options.logger.warn('dictation transcription error', { error: String(error) });
+      },
+      stopWait: (ms, cancel) =>
+        options.liveStopWait
+          ? options.liveStopWait(ms, cancel)
+          : systemSpeechTimer.wait(ms, cancel),
+    });
+  }
+
+  /**
+   * Starts loading the local engine for a dictation in this mode, so it is ready when the audio
+   * is. Nothing happens for a cloud engine or a local one that is not installed.
+   */
+  async warmDictation(mode: DictationMode): Promise<void> {
+    const engine = await this.dictationEngine();
+    if (engine.kind !== 'Local' || !(await engine.isReady())) return;
+    this.dictationWarm.warm(DICTATION_PROFILES[mode]);
+  }
+
+  /** On quit: unloads dictation's idle local recognizer. */
+  disposeDictation(): Promise<void> {
+    return this.dictationWarm.dispose();
+  }
+
+  /**
+   * The engine the settings select for a dictation: the same choice as {@link engine}, with the
+   * kept-warm local engine and lost audio only logged, never reported to the recording.
+   */
+  async dictationEngine(): Promise<SpeechEngineProvider> {
+    return this.engineFor(this.dictationLocal, (kind, error, lostMs) => {
+      this.options.logger.warn('dictation transcription lost audio', {
+        engine: kind,
+        lostMs: Math.round(lostMs),
+        cause: error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
+      });
+    });
   }
 
   private pacerOf(kind: CloudTranscriptionKind): CloudRequestPacer {
@@ -216,11 +319,35 @@ export class TranscriptionRuntime {
    * key alone and report lost audio the same way.
    */
   async engine(): Promise<SpeechEngineProvider> {
-    const { settings, cloud, logger } = this.options;
-    if (settings === undefined || cloud === undefined) return this.local;
+    const { logger } = this.options;
+    return this.engineFor(this.local, (kind, error, lostMs) => {
+      logger.warn('live transcription lost audio', {
+        engine: kind,
+        lostMs: Math.round(lostMs),
+        cause: error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
+      });
+      if (!isFatalSpeechFailure(error)) return;
+      for (const listener of [...this.liveFailureListeners]) {
+        try {
+          listener({ engine: kind, error });
+        } catch (thrown) {
+          // A throwing listener must not reach the engine, which is still holding the take.
+          logger.warn('live failure listener threw', { error: String(thrown) });
+        }
+      }
+    });
+  }
+
+  /** The selected engine, with `local` for this device and `onLost` for a cloud engine's gaps. */
+  private async engineFor(
+    local: SpeechEngineProvider,
+    onLost: (kind: CloudTranscriptionKind, error: unknown, lostMs: number) => void,
+  ): Promise<SpeechEngineProvider> {
+    const { settings, cloud } = this.options;
+    if (settings === undefined || cloud === undefined) return local;
     const saved = await settings.load();
     const kind = resolveTranscriptionEngine(saved);
-    if (kind === 'Local') return this.local;
+    if (kind === 'Local') return local;
     const uploads: CloudSpeechEngineProviderDeps = {
       kind,
       keys: cloud.keys,
@@ -228,21 +355,7 @@ export class TranscriptionRuntime {
       timer: cloud.timer ?? systemSpeechTimer,
       pacer: this.pacerOf(kind),
       onLost: (error, lostMs) => {
-        logger.warn('live transcription lost audio', {
-          engine: kind,
-          lostMs: Math.round(lostMs),
-          cause:
-            error === null ? 'buffer full' : error instanceof Error ? error.message : 'failure',
-        });
-        if (!isFatalSpeechFailure(error)) return;
-        for (const listener of [...this.liveFailureListeners]) {
-          try {
-            listener({ engine: kind, error });
-          } catch (thrown) {
-            // A throwing listener must not reach the engine, which is still holding the take.
-            logger.warn('live failure listener threw', { error: String(thrown) });
-          }
-        }
+        onLost(kind, error, lostMs);
       },
     };
     // Read through the row's declared type: a value no row uses today is still handled.

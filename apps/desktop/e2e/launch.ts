@@ -232,7 +232,7 @@ export async function packagedShot(
 }
 
 /** The tabs of the Settings page, by the id in their automation id (`SettingsTab-<id>`). */
-export type SettingsTab = 'recording' | 'transcription' | 'summary' | 'general';
+export type SettingsTab = 'recording' | 'transcription' | 'summary' | 'dictation' | 'general';
 
 /**
  * Shows one tab of the Settings page, which must be on screen. The page opens on Recording and,

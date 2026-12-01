@@ -191,25 +191,43 @@ describe('library contracts', () => {
     );
   });
 
-  it('a settings patch can turn type at cursor off, pick its shortcut and its source', () => {
+  it('a settings patch no longer takes the removed type at cursor fields', () => {
+    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingEnabled: false } }).success).toBe(
+      false,
+    );
+    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingShortcut: 'F9' } }).success).toBe(
+      false,
+    );
+  });
+
+  it('a settings patch can set every dictation field and reset it to the default', () => {
     const patch = {
-      cursorTypingEnabled: false,
-      cursorTypingShortcut: 'CommandOrControl+Alt+Space',
-      cursorTypingSource: 'all',
+      dictationEnabled: false,
+      dictationShortcut: 'CommandOrControl+Shift+Space',
+      dictationSource: 'app',
+      dictationAppExePath: 'C:\\Apps\\Zoom.exe',
+      dictationAppName: 'Zoom',
+      dictationMicrophoneDeviceId: 'mic-2',
+      dictationSoundsEnabled: false,
     };
     expect(settingsUpdate.input.safeParse({ patch }).success).toBe(true);
-    // Back to the default shortcut and source.
     expect(
       settingsUpdate.input.safeParse({
-        patch: { cursorTypingShortcut: null, cursorTypingSource: null },
+        patch: {
+          dictationShortcut: null,
+          dictationSource: null,
+          dictationAppExePath: null,
+          dictationAppName: null,
+          dictationMicrophoneDeviceId: null,
+        },
       }).success,
     ).toBe(true);
-    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingEnabled: null } }).success).toBe(
+    expect(settingsUpdate.input.safeParse({ patch: { dictationEnabled: null } }).success).toBe(
       false,
     );
-    expect(settingsUpdate.input.safeParse({ patch: { cursorTypingShortcut: 5 } }).success).toBe(
-      false,
-    );
+    expect(
+      settingsUpdate.input.safeParse({ patch: { dictationSoundsEnabled: 'yes' } }).success,
+    ).toBe(false);
   });
 
   it('the Projects shell tag exists and a project can be published as selected', () => {

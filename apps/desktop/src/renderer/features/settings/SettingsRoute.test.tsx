@@ -1376,23 +1376,26 @@ describe('Settings tabs', () => {
       'Recording',
       'Transcription',
       'Summaries & AI',
+      'Dictation',
       'General',
     ]);
     expect(tabs.map((tab) => tab.getAttribute('data-testid'))).toEqual([
       'SettingsTab-recording',
       'SettingsTab-transcription',
       'SettingsTab-summary',
+      'SettingsTab-dictation',
       'SettingsTab-general',
     ]);
     expect(selectedTab()).toBe('Recording');
-    expect(sections()).toEqual(['Microphone', 'Type at cursor', 'Call detection']);
+    expect(sections()).toEqual(['Microphone', 'Call detection']);
   });
 
   it.each([
     ['Transcription', ['Meeting language', 'Transcription']],
     ['Summaries & AI', ['Summary provider']],
+    ['Dictation', ['Dictation']],
     ['General', ['Appearance', 'Language', 'Startup', 'Data', 'About']],
-    ['Recording', ['Microphone', 'Type at cursor', 'Call detection']],
+    ['Recording', ['Microphone', 'Call detection']],
   ])('the %s tab shows only its sections, in lifecycle order', async (name, wanted) => {
     install(handlers);
     mount('en', name === 'Recording' ? 'general' : 'recording');
@@ -1411,7 +1414,7 @@ describe('Settings tabs', () => {
       within(list)
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Grabación', 'Transcripción', 'Resumen e IA', 'General']);
+    ).toEqual(['Grabación', 'Transcripción', 'Resumen e IA', 'Dictado', 'General']);
   });
 
   it('moves between tabs with the arrow keys', async () => {
@@ -1528,7 +1531,7 @@ describe('Settings tabs', () => {
     visit();
     await openRow('Codex CLI');
     await userEvent.click(screen.getByRole('tab', { name: 'Recording' }));
-    expect(sections()).toEqual(['Microphone', 'Type at cursor', 'Call detection']);
+    expect(sections()).toEqual(['Microphone', 'Call detection']);
   });
 });
 

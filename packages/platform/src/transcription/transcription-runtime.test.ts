@@ -486,3 +486,101 @@ describe('systemSpeechTimer', () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 });
+
+describe('TranscriptionRuntime: dictation', () => {
+  const final = (transcript: string) => ({
+    isFinal: true,
+    transcript,
+    audioProcessedSeconds: 1,
+    words: [],
+  });
+
+  it('the dictation session never reaches the recording listeners, and the recording goes on', async () => {
+    const { runtime, engine } = setup({ cloud: false });
+    engine.script = { afterPush: [[final('grabando')], [final('dictado')]] };
+    const recording: string[] = [];
+    runtime.live.onTranscriptUpdated((update) => recording.push(update.committedText));
+    await runtime.live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
+    runtime.live.pushFrame(new Float32Array(RATE / 10).fill(0.25), RATE);
+    await vi.waitFor(() => {
+      expect(recording).toHaveLength(1);
+    });
+
+    const dictated: string[] = [];
+    runtime.dictationLive.onTranscriptUpdated((update) => dictated.push(update.committedText));
+    await runtime.dictationLive.start({
+      language: 'es',
+      recordedAtMs: null,
+      speakerDiarization: false,
+    });
+    runtime.dictationLive.pushFrame(new Float32Array(RATE / 10).fill(0.25), RATE);
+    await runtime.dictationLive.stop();
+
+    expect(dictated.at(-1)).toContain('grabando');
+    expect(recording).toHaveLength(1);
+    expect(runtime.live.isRunning).toBe(true);
+    await runtime.live.stop();
+  });
+
+  it('warms the local engine once and the clip pass after it reuses the loaded recognizer', async () => {
+    const { runtime, engine } = setup({ cloud: false });
+    await runtime.warmDictation('clip');
+    await runtime.dictationOffline.transcribe({
+      audioPath: 'C:/a.wav',
+      language: 'es',
+      recordedAtMs: null,
+      speakerDiarization: false,
+    });
+    expect(engine.recognizers).toHaveLength(1);
+    expect(engine.recognizers[0]?.settings.latency).toBe('offline');
+    // Kept loaded for the next dictation.
+    expect(engine.recognizers[0]?.disposed).toBe(0);
+    await runtime.disposeDictation();
+    expect(engine.recognizers[0]?.disposed).toBe(1);
+  });
+
+  it('a dictation does not change the engine status the meeting pages show', async () => {
+    const { runtime } = setup({ cloud: false });
+    await runtime.warmDictation('stream');
+    expect(runtime.status.current).toBeNull();
+  });
+
+  it('loads nothing ahead for a cloud engine or an engine that is not installed', async () => {
+    const cloud = setup();
+    await cloud.settings.update({ transcriptionEngine: 'ElevenLabs' });
+    await cloud.runtime.warmDictation('clip');
+    expect(cloud.engine.recognizers).toHaveLength(0);
+    const missing = setup({ cloud: false, localReady: false });
+    await missing.runtime.warmDictation('clip');
+    expect(missing.engine.recognizers).toHaveLength(0);
+  });
+
+  it('a refused key in a dictation session does not reach the recording live failure listeners', async () => {
+    const settings = new InMemorySettingsStore();
+    await settings.update({ transcriptionEngine: 'ElevenLabs' });
+    const runtime = new TranscriptionRuntime({
+      transcriptionModelsDirectory: 'unused',
+      nemoSpeechDirectory: 'unused',
+      engine: new FakeAsrEngine(),
+      hardware: () => Promise.resolve({ gpuName: null }),
+      logger,
+      stores: { models: new FakeModelStore(), runtimes: new FakeRuntimeStore() },
+      settings,
+      cloud: {
+        keys: new FakeApiKeyStore({ ElevenLabs: 'k' }),
+        client: () => new FakeSpeechToTextClient({ failWith: 'KeyInvalid' }),
+        timer: new FakeSpeechTimer(),
+      },
+    });
+    const failures: unknown[] = [];
+    runtime.onLiveFailure((failure) => failures.push(failure));
+    await runtime.dictationLive.start({
+      language: 'es',
+      recordedAtMs: null,
+      speakerDiarization: false,
+    });
+    runtime.dictationLive.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
+    await runtime.dictationLive.stop();
+    expect(failures).toEqual([]);
+  });
+});

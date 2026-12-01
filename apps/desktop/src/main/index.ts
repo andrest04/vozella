@@ -79,12 +79,14 @@ import { AudioController } from './audio/audio-controller';
 import { registerAudioHandlers } from './ipc/audio-handlers';
 import { composeChat } from './chat/compose-chat';
 import {
-  changesCursorTyping,
-  composeCursorTyping,
-  refreshCursorTypingSettings,
-} from './cursor-typing/compose-cursor-typing';
-import type { CursorTypingController } from './cursor-typing/cursor-typing-controller';
-import { installCursorTypingProbe } from './cursor-typing/cursor-typing-probe';
+  changesDictation,
+  composeDictation,
+  refreshDictationSettings,
+} from './dictation/compose-dictation';
+import { dictationInjector } from './dictation/dictation-injector';
+import { installDictationProbe } from './dictation/dictation-probe';
+import type { DictationShortcuts } from './dictation/dictation-shortcuts';
+import { dictationShortcutRegistry } from './dictation/test-mode-shortcuts';
 import { composeProjects } from './projects/compose-projects';
 import { composeSettings } from './settings/compose-settings';
 import { composeSummaries } from './summaries/compose-summaries';
@@ -130,6 +132,7 @@ import { createMainWindow } from './windows/main-window';
 import { electronLoginItem } from './open-at-login/electron-login-item';
 import { isHiddenLaunch, OpenAtLogin, showMainWindowOnReady } from './open-at-login/open-at-login';
 import { loadWindowPlacement, trackWindowState } from './windows/window-state';
+import { createDictationOverlayWindow } from './windows/dictation-overlay-window';
 import { createMeetingPromptWindow } from './windows/meeting-prompt-window';
 import {
   titleBarOverlayFor,
@@ -225,8 +228,8 @@ function main(): void {
   let mainWindow: BrowserWindow | undefined;
   /** The live copilot pill; made with the main window and closed with it. */
   let pill: PillController | undefined;
-  /** Type at cursor; made with the transcription, it follows the recording state. */
-  let cursorTyping: CursorTypingController | undefined;
+  /** Dictation; made with the transcription, its shortcut is held whenever it is on. */
+  let dictation: DictationShortcuts | undefined;
   /** File dialogs parented to the main window while it exists. */
   const dialogs = windowDialogs(() => mainWindow);
   /** Every request channel checks its sender against the app's own windows first. */
@@ -492,8 +495,6 @@ function main(): void {
     if (channel.name === recordingStateChanged.name) {
       const state = payload as PayloadInputOf<typeof recordingStateChanged>;
       pill?.onRecordingState(state.isRecording);
-      // Only the Recording phase: Stop disarms at once, before the last lines drain (Stopping).
-      cursorTyping?.setRecording(state.phase === 'Recording');
     }
   }
 
@@ -670,8 +671,8 @@ function main(): void {
         onSettingsSaved: (patch) => {
           if (changesTranscriptionEngine(patch)) void transcriptionController.refreshStatus();
           if (typeof patch.openAtLogin === 'boolean') openAtLogin.apply(patch.openAtLogin);
-          if (cursorTyping && changesCursorTyping(patch)) {
-            refreshCursorTypingSettings(cursorTyping, logger.child('cursor-typing'));
+          if (dictation && changesDictation(patch)) {
+            refreshDictationSettings(dictation, logger.child('dictation'));
           }
         },
       });
@@ -842,9 +843,11 @@ function main(): void {
         stopOnExit,
       });
 
-      // Type at cursor: finalized live lines typed into the field armed with the global shortcut,
-      // held only while a take records.
-      const composedCursorTyping = composeCursorTyping({
+      // Dictation: the global shortcut, held whenever dictation is on (no recording needed),
+      // captures the chosen source and types the text into the field in front. An automated run
+      // keeps the shortcut and Esc in memory (a probe presses them) unless a spec sets
+      // VOZELLA_E2E_DICTATION_SHORTCUT=1, so a test never takes them from the desktop.
+      const injector = dictationInjector({
         fakeNative,
         loadInjector: () =>
           createNativePorts({
@@ -854,17 +857,27 @@ function main(): void {
             // eslint-disable-next-line @typescript-eslint/no-require-imports
             load: (file) => require(file) as unknown,
           }).textInjector,
+        logger: logger.child('dictation'),
+      });
+      // Test mode only: the e2e reads what the fake injector typed and moves its foreground.
+      if (mode === 'test') installDictationProbe(injector);
+      dictation = composeDictation({
+        audio,
         transcription: transcriptionController,
+        injector,
         settings: library.settings,
-        shortcuts: globalShortcut,
+        shortcuts: dictationShortcutRegistry(mode, process.env, globalShortcut),
+        clipsDirectory: path.join(library.paths.rootDirectory, 'Dictation'),
         broadcast,
-        logger: logger.child('cursor-typing'),
+        logger: logger.child('dictation'),
         server: ipcServer,
         stopOnExit,
+        // A non-focusable capsule at the bottom of the screen while a dictation runs.
+        overlay: createDictationOverlayWindow(
+          (webContentsId) => windowIds.add(webContentsId),
+          devServerUrl ? new URL('/dictation-overlay.html', devServerUrl).toString() : undefined,
+        ),
       });
-      cursorTyping = composedCursorTyping.controller;
-      // Test mode only: the e2e reads what the fake injector typed and moves its foreground.
-      if (mode === 'test') installCursorTypingProbe(composedCursorTyping.injector);
 
       // Recording: the service owns a take from Record to the saved summary.
       const liveAsk = new LiveAsk({

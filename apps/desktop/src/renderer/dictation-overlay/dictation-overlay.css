@@ -1,0 +1,51 @@
+/*
+ * The dictation overlay is a transparent, frameless, click-through window: the page paints only
+ * the capsule, inset by a 12 DIP gutter so its shadow is not clipped.
+ */
+html,
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  cursor: default;
+}
+
+@keyframes dictation-capsule-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dictation-capsule-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.dictation-capsule[data-phase='in'] {
+  animation: dictation-capsule-in 150ms var(--ease-out-quick) both;
+}
+
+.dictation-capsule[data-phase='out'] {
+  animation: dictation-capsule-out 150ms var(--ease-out-quick) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dictation-capsule[data-phase='in'] {
+    animation: none;
+  }
+  .dictation-capsule[data-phase='out'] {
+    animation: none;
+    opacity: 0;
+  }
+}

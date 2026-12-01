@@ -1,7 +1,7 @@
-import type { MicrophoneOptionDto } from '@vozella/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { Meter, SectionHeader, SettingRow, Select } from '../../ui';
+import { useMicrophoneDevices } from './use-microphone-devices';
 import { useMicrophonePreview } from './use-microphone-preview';
 
 /** The "System default" row has the empty id; the select needs a non-empty value for it. */
@@ -13,33 +13,14 @@ const DEFAULT_VALUE = '__system-default__';
  */
 export function MicrophoneSection() {
   const t = useT();
-  const [devices, setDevices] = useState<readonly MicrophoneOptionDto[]>([]);
+  const { devices, read: devicesRead, reload: loadDevices } = useMicrophoneDevices();
   const [saved, setSaved] = useState<string | null>(null);
   const [settingsRead, setSettingsRead] = useState(false);
-  const [devicesRead, setDevicesRead] = useState(false);
   const alive = useRef(true);
   const picked = useRef(false);
-  const generation = useRef(0);
-
-  const loadDevices = useCallback(() => {
-    generation.current += 1;
-    const mine = generation.current;
-    window.vozella.invoke('audio.microphones.load', { userChoice: null }).then(
-      (loaded) => {
-        if (!alive.current || mine !== generation.current) return;
-        setDevices(loaded.options.filter((option) => option.kind === 'Device'));
-        setDevicesRead(true);
-      },
-      () => {
-        // No list: only System default remains.
-        if (alive.current) setDevicesRead(true);
-      },
-    );
-  }, []);
 
   useEffect(() => {
     alive.current = true;
-    loadDevices();
     window.vozella.invoke('settings.get', {}).then(
       (settings) => {
         if (!alive.current) return;
@@ -54,7 +35,7 @@ export function MicrophoneSection() {
     return () => {
       alive.current = false;
     };
-  }, [loadDevices]);
+  }, []);
 
   // Both answers are needed: with only the saved id the select would read System default and the
   // preview would open the default input first, then move to the saved one.

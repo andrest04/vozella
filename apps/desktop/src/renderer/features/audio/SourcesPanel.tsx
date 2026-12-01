@@ -246,7 +246,7 @@ function cardOption(card: SourceCardDto, tr: Translate, locked: boolean): RadioO
  * The executable's own icon. Main reads and caches it; the generic glyph shows while it
  * loads and when the app has none.
  */
-function AppGlyph({ exePath }: { readonly exePath: string | null }) {
+export function AppGlyph({ exePath }: { readonly exePath: string | null }) {
   const [icon, setIcon] = useState<string | null>(null);
   useEffect(() => {
     if (exePath === null) return;

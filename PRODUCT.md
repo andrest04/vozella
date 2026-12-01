@@ -31,14 +31,15 @@ Vozella writes every meeting down. It records the user's microphone plus system 
 - Projects: a flat list of projects (no nesting). A project holds related meetings, written instructions that shape summaries and answers, and context files copied into the project. Its page has Meetings and Chats tabs and a primary action, "Start meeting in this project". Meetings that belong to no project are listed under "No project".
 - Library: every meeting in one flat list, filtered by project, date and status, with search, and chat scoped to one meeting, a project, or all meetings. Chats are saved per project (or per no project) and can be reopened, renamed and deleted. Answers link back to source meetings.
 - Audio can also be imported.
+- Dictation, any time, with or without a recording: a global shortcut (Ctrl+Shift+Space by default, changeable in Settings) listens to the microphone, all computer audio, or one chosen app, transcribes it with the selected engine, and types the text into the focused field of the app in front. Press the shortcut again to stop; Esc cancels. A small overlay that never takes focus shows listening, transcribing, typed, or why nothing could be typed. The text is typed key by key (the clipboard is never used), apps running as administrator cannot receive it, and recent dictations stay in Settings to copy. With ElevenLabs selected, the dictated audio goes to ElevenLabs too.
 
 ## Capabilities and Constraints
 
 - Status: beta, Windows only, unsigned NSIS installer published from GitHub Actions on pushes to `main`.
 - Transcription languages: auto, English, Spanish, Portuguese, French, German, Italian, Dutch, Japanese, Chinese. UI and summary languages: English and Spanish (both locales must stay in sync).
-- Stack: Electron + React renderer, typed IPC contracts, pure core packages, Node platform adapters, and a Rust native addon for audio capture and per-app audio sessions, window lookups, typing at the cursor, and child process cleanup.
+- Stack: Electron + React renderer, typed IPC contracts, pure core packages, Node platform adapters, and a Rust native addon for audio capture and per-app audio sessions, window lookups, typing dictated text into other apps, and child process cleanup.
 - The app has passing automated tests but is not yet validated with real meetings, real accounts, or the installer.
-- Terminology: "meeting", "recording", "transcript", "summary", "action items", "Live copilot", "library", "engine", "project", "No project" (a meeting that is in no project), "instructions", "context files", "chat history". "Folder" means only a folder on disk, such as the Library location; nothing in the library is a folder.
+- Terminology: "meeting", "recording", "transcript", "summary", "action items", "Live copilot", "library", "engine", "project", "No project" (a meeting that is in no project), "instructions", "context files", "chat history", "dictation". "Folder" means only a folder on disk, such as the Library location; nothing in the library is a folder.
 
 ## Brand Commitments
 

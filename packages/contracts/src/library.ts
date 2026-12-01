@@ -303,12 +303,19 @@ export const appSettingsSchema = z.object({
   customNoteTemplate: z.string().nullable(),
   /** Windows starts Vozella at sign in, hidden in the tray. Off by default. */
   openAtLogin: z.boolean(),
-  /** Type at cursor is offered while recording. On by default. */
-  cursorTypingEnabled: z.boolean(),
-  /** The Electron accelerator that arms it; null or blank is `CommandOrControl+Alt+Space`. */
-  cursorTypingShortcut: z.string().nullable(),
-  /** `others` or `all`; null or unknown is `others`. */
-  cursorTypingSource: z.string().nullable(),
+  /** Dictation into any app's focused field is offered. On by default. */
+  dictationEnabled: z.boolean(),
+  /** The Electron accelerator that toggles dictation; null or blank is `CommandOrControl+Shift+Space`. */
+  dictationShortcut: z.string().nullable(),
+  /** `mic`, `system` or `app`; null or unknown is `mic`. */
+  dictationSource: z.string().nullable(),
+  /** The app the `app` source captures; null is none chosen. */
+  dictationAppExePath: z.string().nullable(),
+  dictationAppName: z.string().nullable(),
+  /** The microphone the `mic` source captures; null is the system default device. */
+  dictationMicrophoneDeviceId: z.string().nullable(),
+  /** Start and stop sounds while dictating. On by default. */
+  dictationSoundsEnabled: z.boolean(),
 });
 export type AppSettingsDto = z.infer<typeof appSettingsSchema>;
 

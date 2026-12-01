@@ -3,7 +3,8 @@ import { z } from 'zod';
 /** Messages between main and the audio utilityProcess. Validated on both sides. */
 
 export const audioSourceSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('mic') }),
+  /** `deviceId` is a capture endpoint id; absent, null or stale means the default input. */
+  z.object({ kind: z.literal('mic'), deviceId: z.string().nullable().optional() }),
   z.object({ kind: z.literal('system') }),
   z.object({
     kind: z.literal('process'),

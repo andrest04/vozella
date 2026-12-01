@@ -12,12 +12,13 @@ export type SettingsSectionId =
   | 'meetingLanguage'
   | 'transcription'
   | 'callDetection'
+  | 'dictation'
   | 'startup'
   | 'data'
   | 'about';
 
 /** The tabs of the Settings page. Each one shows a short group of sections. */
-export type SettingsTabId = 'recording' | 'transcription' | 'summary' | 'general';
+export type SettingsTabId = 'recording' | 'transcription' | 'summary' | 'dictation' | 'general';
 
 export interface SettingsTab {
   readonly id: SettingsTabId;
@@ -25,11 +26,15 @@ export interface SettingsTab {
   readonly labelKey: `Ui_SettingsTab${Capitalize<SettingsTabId>}`;
 }
 
-/** The tabs, left to right, in the same lifecycle order as the sections they hold. */
+/**
+ * The tabs, left to right, in the same lifecycle order as the sections they hold. Dictation works
+ * with or without a meeting, so it follows the meeting tabs and comes before the app-wide ones.
+ */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   { id: 'recording', labelKey: 'Ui_SettingsTabRecording' },
   { id: 'transcription', labelKey: 'Ui_SettingsTabTranscription' },
   { id: 'summary', labelKey: 'Ui_SettingsTabSummary' },
+  { id: 'dictation', labelKey: 'Ui_SettingsTabDictation' },
   { id: 'general', labelKey: 'Ui_SettingsTabGeneral' },
 ];
 
@@ -81,6 +86,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     tab: 'summary',
     headingKey: 'Settings_SummaryProvider.Text',
     owner: 'settings-i18n',
+    status: 'built',
+  },
+  {
+    id: 'dictation',
+    tab: 'dictation',
+    headingKey: 'Ui_DictationHeader',
+    owner: 'dictation',
     status: 'built',
   },
   {

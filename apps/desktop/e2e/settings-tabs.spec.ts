@@ -10,22 +10,29 @@ import {
   setMainContentSize,
 } from './launch';
 
-// The four tabs of the Settings page in the real window, on the fake native build and a throwaway
+// The five tabs of the Settings page in the real window, on the fake native build and a throwaway
 // data root: what each one holds, the keyboard, the remembered tab, the sticky list, and how the
 // tabs look in both themes and both languages. The pictures go to the test output folder.
 
-const TABS: readonly SettingsTab[] = ['recording', 'transcription', 'summary', 'general'];
+const TABS: readonly SettingsTab[] = [
+  'recording',
+  'transcription',
+  'summary',
+  'dictation',
+  'general',
+];
 
 const COPY = {
   en: {
     settings: 'Settings',
     library: 'Library',
     list: 'Settings sections',
-    labels: ['Recording', 'Transcription', 'Summaries & AI', 'General'],
+    labels: ['Recording', 'Transcription', 'Summaries & AI', 'Dictation', 'General'],
     sections: [
-      ['Microphone', 'Type at cursor', 'Call detection'],
+      ['Microphone', 'Call detection'],
       ['Meeting language', 'Transcription'],
       ['Summary provider'],
+      ['Dictation'],
       ['Appearance', 'Language', 'Startup', 'Data', 'About'],
     ],
   },
@@ -33,7 +40,7 @@ const COPY = {
     settings: 'Configuración',
     library: 'Biblioteca',
     list: 'Secciones de configuración',
-    labels: ['Grabación', 'Transcripción', 'Resumen e IA', 'General'],
+    labels: ['Grabación', 'Transcripción', 'Resumen e IA', 'Dictado', 'General'],
     sections: null,
   },
 } as const;
@@ -120,7 +127,7 @@ async function checkLook(page: Page, locale: Locale, theme: 'light' | 'dark'): P
     }));
     expect(fit.overflow).toBeLessThanOrEqual(0);
     // One line each: the 36px tab of DESIGN.md, in rem on the app's 14px root.
-    expect(fit.heights).toEqual([31.5, 31.5, 31.5, 31.5]);
+    expect(fit.heights).toEqual(TABS.map(() => 31.5));
 
     // The ink underline sits under the selected tab.
     const tabBox = await tab.boundingBox();
@@ -192,7 +199,7 @@ test.describe('Settings tabs', () => {
     await expect(page.getByRole('tablist', { name: COPY.en.list })).toHaveCount(0);
     await page.getByRole('navigation').getByRole('link', { name: COPY.en.settings }).click();
     await expect(page.getByTestId('SettingsTab-general')).toHaveAttribute('aria-selected', 'true');
-    await expectSections(page, COPY.en.sections[3]);
+    await expectSections(page, COPY.en.sections[4]);
   });
 
   test('the tab list stays at the top of a long tab, and a focused control clears it', async () => {

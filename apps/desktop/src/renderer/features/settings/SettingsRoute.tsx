@@ -16,8 +16,8 @@ import { MicrophoneSection } from '../audio/MicrophoneSection';
 import { AboutSection } from './AboutSection';
 import { CallDetectionSection } from './CallDetectionSection';
 import { DataSection } from './DataSection';
+import { DictationSection } from './DictationSection';
 import { LanguageSection } from './LanguageSection';
-import { CursorTypingSection } from './CursorTypingSection';
 import { CustomTemplateSection } from './CustomTemplateSection';
 import { LiveQuestionsSection } from './LiveQuestionsSection';
 import { MeetingLanguageSection } from './MeetingLanguageSection';
@@ -89,14 +89,7 @@ export function SettingsRoute() {
           </div>
         );
       case 'microphone':
-        // Type at cursor works only while a take records, so it follows what is recorded. It
-        // sits with the microphone in the Recording tab.
-        return (
-          <>
-            <MicrophoneSection />
-            <CursorTypingSection />
-          </>
-        );
+        return <MicrophoneSection />;
       case 'meetingLanguage':
         return (
           <MeetingLanguageSection
@@ -109,6 +102,9 @@ export function SettingsRoute() {
         return <TranscriptionSection page={page} model={model} />;
       case 'callDetection':
         return <CallDetectionSection />;
+      case 'dictation':
+        // Its own tab: dictation works with or without a recording, in any app.
+        return <DictationSection />;
       case 'appearance':
         return <AppearanceSection />;
       case 'startup':

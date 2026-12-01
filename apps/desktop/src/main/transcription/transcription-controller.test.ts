@@ -408,14 +408,6 @@ describe('live pass', () => {
     await controller.stopLive();
   });
 
-  it('answers the live microphone share of a span, null while no pass runs', () => {
-    const { controller, runtime } = setup();
-    expect(controller.liveMicDominantShare(0, 1000)).toBeNull();
-    const share = vi.spyOn(runtime.live, 'micDominantShare').mockReturnValue(0.25);
-    expect(controller.liveMicDominantShare(2000, 3500)).toBe(0.25);
-    expect(share).toHaveBeenCalledWith(2000, 3500);
-  });
-
   it('hands every live update to its subscribers until they unsubscribe', async () => {
     const { controller, engine, frameListeners } = setup();
     engine.script = { afterPush: [[final('hola', 1)], [final('equipo', 2)]] };
@@ -429,6 +421,52 @@ describe('live pass', () => {
     await flush();
     await controller.stopLive();
     expect(seen).toEqual(['[00:00.00-00:01.00] hola']);
+  });
+});
+
+describe('dictation speech', () => {
+  const pcm = (samples: number): Uint8Array => new Uint8Array(samples * 2);
+
+  it('a dictation live session never broadcasts to the meeting windows', async () => {
+    const { controller, engine, events } = setup();
+    engine.script = { afterPush: [[final('dictado', 1)]] };
+    const speech = controller.dictationSpeech();
+    const committed: string[] = [];
+    speech.onLiveCommitted((text) => committed.push(text));
+    await speech.startLive();
+    speech.pushLive(pcm(1600));
+    await flush();
+    await speech.stopLive();
+    expect(committed).toContain('[00:00.00-00:01.00] dictado');
+    expect(events.filter((e) => e.channel === 'transcription.liveUpdate')).toEqual([]);
+  });
+
+  it('a dictation during a recording leaves the recording live pass running', async () => {
+    const { controller, runtime } = setup();
+    await controller.startLive(null);
+    const speech = controller.dictationSpeech();
+    await speech.startLive();
+    await speech.stopLive();
+    expect(runtime.live.isRunning).toBe(true);
+    await controller.stopLive();
+  });
+
+  it('transcribes a clip with the saved language and no speaker labels, whatever the setting', async () => {
+    const { controller, engine, settings, models } = setup();
+    models.diarization = true;
+    await settings.update({ transcriptionLanguage: 'en', speakerDiarizationEnabled: true });
+    engine.script = { afterPush: [[final('hello', 0.2)]] };
+    const text = await controller
+      .dictationSpeech()
+      .transcribeFile('C:/data/Dictation/a.wav', new CancelSource().signal);
+    expect(text).toBe('[00:00.00-00:00.20] hello');
+    expect(engine.recognizers[0]?.streams[0]?.options.language).toBe('en-US');
+    expect(engine.recognizers[0]?.settings.diarizationModelPath).toBeNull();
+  });
+
+  it('is ready when the selected engine is', async () => {
+    expect(await setup().controller.dictationSpeech().isReady()).toBe(true);
+    expect(await setup({ ready: false }).controller.dictationSpeech().isReady()).toBe(false);
   });
 });
 
