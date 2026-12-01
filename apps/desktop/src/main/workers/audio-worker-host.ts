@@ -323,7 +323,12 @@ function settle<T>(pending: Pending<T> | undefined, value: T): void {
 function toWireSource(
   source: AudioSource,
 ): Extract<AudioWorkerCommand, { type: 'start' }>['source'] {
-  return source.kind === 'process'
-    ? { kind: 'process', pid: source.pid, includeTree: source.includeTree }
-    : { kind: source.kind };
+  switch (source.kind) {
+    case 'process':
+      return { kind: 'process', pid: source.pid, includeTree: source.includeTree };
+    case 'mic':
+      return source.deviceId ? { kind: 'mic', deviceId: source.deviceId } : { kind: 'mic' };
+    case 'system':
+      return { kind: 'system' };
+  }
 }

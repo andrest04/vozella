@@ -116,6 +116,26 @@ describe('AudioWorkerHost', () => {
     expect(pushed).toEqual([{ type: 'recording-frame', pcm: new Uint8Array(6400), levels }]);
   });
 
+  it('sends the chosen microphone device id, and none for the default input', async () => {
+    const { host, procs } = make();
+    await host.startCapture({ kind: 'mic', deviceId: 'mic-2' }, { onFrame: vi.fn() });
+    await host.stopCapture();
+    await host.startCapture({ kind: 'mic', deviceId: null }, { onFrame: vi.fn() });
+    await host.stopCapture();
+    expect(procs[0]?.commands.filter((c) => c.type === 'start')).toEqual([
+      { type: 'start', source: { kind: 'mic', deviceId: 'mic-2' } },
+      { type: 'start', source: { kind: 'mic' } },
+    ]);
+  });
+
+  it('hands a capture that failed by itself to its listener', async () => {
+    const { host, procs } = make();
+    const onError = vi.fn();
+    await host.startCapture({ kind: 'system' }, { onFrame: vi.fn(), onError });
+    procs[0]?.raw({ type: 'error', message: 'The audio device was lost.' });
+    expect(onError).toHaveBeenCalledWith('The audio device was lost.');
+  });
+
   it('rejects a second capture while one is active', async () => {
     const { host } = make();
     await host.startCapture({ kind: 'mic' }, { onFrame: vi.fn() });
