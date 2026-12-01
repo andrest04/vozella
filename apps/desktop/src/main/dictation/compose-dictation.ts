@@ -72,6 +72,11 @@ export function composeDictation(deps: ComposeDictationDeps): DictationShortcuts
     onError: (error) => {
       logger.warn('dictation failed', { error: messageOf(error) });
     },
+    onBacklogDropped: (droppedMs) => {
+      logger.warn('dictation dropped audio heard while the engine loaded', {
+        droppedMs: Math.round(droppedMs),
+      });
+    },
   });
   // The overlay follows every state at once; the broadcast its page draws is throttled.
   const overlay = deps.overlay

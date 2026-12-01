@@ -92,6 +92,7 @@ import {
 } from './dictation/compose-dictation';
 import type { DictationShortcuts } from './dictation/dictation-shortcuts';
 import { excludingAccelerators } from './dictation/shortcut-arbiter';
+import { dictationShortcutRegistry } from './dictation/test-mode-shortcuts';
 import { composeProjects } from './projects/compose-projects';
 import { composeSettings } from './settings/compose-settings';
 import { composeSummaries } from './summaries/compose-summaries';
@@ -883,13 +884,15 @@ function main(): void {
 
       // Dictation: the global shortcut, held whenever dictation is on (no recording needed),
       // captures the chosen source and types the text into the field in front. It shares the
-      // injector, so the fake native build's probe sees what both features type.
+      // injector, so the fake native build's probe sees what both features type. An automated
+      // run keeps the shortcut and Esc in memory (a probe presses them) unless a spec sets
+      // VOZELLA_E2E_DICTATION_SHORTCUT=1, so a test never takes them from the desktop.
       dictation = composeDictation({
         audio,
         transcription: transcriptionController,
         injector: composedCursorTyping.injector,
         settings: library.settings,
-        shortcuts: globalShortcut,
+        shortcuts: dictationShortcutRegistry(mode, process.env, globalShortcut),
         clipsDirectory: path.join(library.paths.rootDirectory, 'Dictation'),
         broadcast,
         logger: logger.child('dictation'),

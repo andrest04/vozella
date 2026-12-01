@@ -13,6 +13,7 @@ import {
   type DictationCapture,
   type DictationCaptureSource,
 } from './dictation-capture';
+import { DictationBacklog } from './dictation-backlog';
 import type { DictationMode, DictationStream, DictationTranscriber } from './dictation-transcriber';
 import type { WarmTimers } from './warm-recognizer';
 
@@ -87,6 +88,11 @@ export interface DictationControllerDeps {
   readonly nowMs: () => number;
   /** Failures that are shown as a reason, for the log. */
   readonly onError?: (error: unknown) => void;
+  /**
+   * A streamed dictation heard more than the backlog keeps before its engine was ready, and the
+   * oldest audio was dropped. Called once per dictation, for the log.
+   */
+  readonly onBacklogDropped?: (droppedMs: number) => void;
 }
 
 type Phase = 'idle' | 'starting' | 'listening' | 'stopping';
@@ -97,6 +103,8 @@ interface Session {
   readonly target: ForegroundTarget;
   readonly cancel: CancelSource;
   stream: DictationStream | null;
+  /** A streamed source's frames until its session is open; null for a clip, which keeps them all. */
+  readonly backlog: DictationBacklog | null;
   /** Text waiting to be typed, exactly as it will be typed. */
   readonly queue: string[];
   readonly typed: string[];
@@ -242,6 +250,7 @@ export class DictationController {
       target,
       cancel: new CancelSource(),
       stream: null,
+      backlog: mode === 'stream' ? new DictationBacklog() : null,
       queue: [],
       typed: [],
       cutOff: [],
@@ -253,7 +262,10 @@ export class DictationController {
     this.deps.transcriber.warm(mode);
     session.unsubscribe = this.deps.capture.subscribe({
       onFrame: (frame) => {
-        if (this.session === session) session.stream?.push(frame.pcm);
+        if (this.session !== session) return;
+        // Until the engine is ready (a model loading, a socket connecting) the frames wait.
+        if (session.stream !== null) session.stream.push(frame.pcm);
+        else session.backlog?.add(frame.pcm);
       },
       onLevel: (level) => {
         if (this.session === session && this.phase === 'listening') {
@@ -295,10 +307,22 @@ export class DictationController {
       return;
     }
     session.stream = streaming.value;
+    this.feedBacklog(session);
     this.phase = 'listening';
     this.emit({ status: 'listening', source: source.kind, level: 0 });
     // Read through a method: a second press may have set it while the source opened.
     if (this.stopWasRequested()) await this.stop(session);
+  }
+
+  /**
+   * What was heard before the session opened goes in first, as one piece: the live pass queues
+   * only a few frames, so a burst of small ones would lose all but the last.
+   */
+  private feedBacklog(session: Session): void {
+    if (session.backlog === null || session.stream === null) return;
+    const { pcm, droppedMs } = session.backlog.take();
+    if (pcm.byteLength > 0) session.stream.push(pcm);
+    if (droppedMs > 0) this.deps.onBacklogDropped?.(droppedMs);
   }
 
   private stopWasRequested(): boolean {
