@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, Input, Kbd } from '../../ui';
-import { acceleratorFromKeys, acceleratorKeys } from './cursor-typing-text';
+import { acceleratorFromKeys, acceleratorKeys } from './shortcut-keys';
 
 export type ShortcutProblem = 'needs-modifier' | 'unsupported';
 
@@ -18,6 +18,9 @@ export interface ShortcutCaptureProps {
   readonly problem: ShortcutProblem | null;
   readonly onProblem: (problem: ShortcutProblem | null) => void;
   readonly onCapture: (accelerator: string) => void;
+  /** Automation ids of the button and of the field that listens. */
+  readonly buttonTestId: string;
+  readonly inputTestId: string;
 }
 
 /**
@@ -103,7 +106,7 @@ export function ShortcutCapture(props: ShortcutCaptureProps) {
       <Input
         autoFocus
         readOnly
-        data-testid="InputCursorTypingShortcut"
+        data-testid={props.inputTestId}
         aria-label={props.captureLabel}
         aria-describedby={props.problem !== null ? props.problemId : undefined}
         aria-invalid={props.problem !== null}
@@ -122,7 +125,7 @@ export function ShortcutCapture(props: ShortcutCaptureProps) {
   return (
     <Button
       ref={button}
-      data-testid="BtnCursorTypingShortcut"
+      data-testid={props.buttonTestId}
       aria-label={props.changeLabel}
       disabled={props.disabled}
       onClick={() => {

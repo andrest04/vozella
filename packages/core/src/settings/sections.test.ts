@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { SETTINGS_MESSAGE_KEYS, SETTINGS_SECTIONS, SETTINGS_TABS } from './sections';
 
 describe('settings tabs', () => {
-  it('are Recording, Transcription, Summaries and General, in that order', () => {
+  it('are Recording, Transcription, Summaries, Dictation and General, in that order', () => {
     expect(SETTINGS_TABS.map((tab) => [tab.id, tab.labelKey])).toEqual([
       ['recording', 'Ui_SettingsTabRecording'],
       ['transcription', 'Ui_SettingsTabTranscription'],
       ['summary', 'Ui_SettingsTabSummary'],
+      ['dictation', 'Ui_SettingsTabDictation'],
       ['general', 'Ui_SettingsTabGeneral'],
     ]);
   });
@@ -26,6 +27,7 @@ describe('settings tabs', () => {
     expect(idsOf('recording')).toEqual(['microphone', 'callDetection']);
     expect(idsOf('transcription')).toEqual(['meetingLanguage', 'transcription']);
     expect(idsOf('summary')).toEqual(['summaryProvider']);
+    expect(idsOf('dictation')).toEqual(['dictation']);
     expect(idsOf('general')).toEqual(['appearance', 'language', 'startup', 'data', 'about']);
   });
 
@@ -47,6 +49,7 @@ describe('settings sections', () => {
       'meetingLanguage',
       'transcription',
       'summaryProvider',
+      'dictation',
       'appearance',
       'language',
       'startup',

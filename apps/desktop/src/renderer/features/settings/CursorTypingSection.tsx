@@ -11,7 +11,7 @@ import { useT } from '../../i18n/I18nProvider';
 import type { StringKey } from '../../i18n/translate';
 import { Button, Icon, SectionHeader, Select, SettingRow, Switch } from '../../ui';
 import { acceleratorLabel } from '../cursor-typing/cursor-typing-text';
-import { ShortcutCapture, type ShortcutProblem } from '../cursor-typing/ShortcutCapture';
+import { ShortcutCapture, type ShortcutProblem } from '../dictation/ShortcutCapture';
 import { useCursorTypingStatus } from '../cursor-typing/use-cursor-typing-status';
 
 type Source = (typeof CURSOR_TYPING_SOURCES)[number];
@@ -164,6 +164,8 @@ export function CursorTypingSection() {
           prompt={t('Ui_CursorTypingShortcutPrompt')}
           problemId={problemId}
           problem={problem}
+          buttonTestId="BtnCursorTypingShortcut"
+          inputTestId="InputCursorTypingShortcut"
           onProblem={setProblem}
           onCapture={(shortcut) => {
             if (prefs && shortcut !== prefs.shortcut) {

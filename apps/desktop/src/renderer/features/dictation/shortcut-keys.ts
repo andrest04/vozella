@@ -24,6 +24,15 @@ export function acceleratorKeys(accelerator: string): string[] {
     );
 }
 
+/**
+ * True when the combination holds Ctrl and Alt: Windows reads that as AltGr on Spanish and most
+ * European layouts, so the shortcut would swallow characters such as @ or €.
+ */
+export function usesAltGr(accelerator: string): boolean {
+  const keys = acceleratorKeys(accelerator);
+  return keys.includes('Ctrl') && keys.includes('Alt');
+}
+
 /** The accelerator written the way it is pressed, for sentences: "Ctrl+Alt+Space". */
 export const acceleratorLabel = (accelerator: string): string =>
   acceleratorKeys(accelerator).join('+');

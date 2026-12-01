@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acceleratorFromKeys, acceleratorKeys } from './shortcut-keys';
+import { acceleratorFromKeys, acceleratorKeys, usesAltGr } from './shortcut-keys';
 
 describe('acceleratorKeys', () => {
   it('shows CommandOrControl as Ctrl on Windows', () => {
@@ -57,5 +57,19 @@ describe('acceleratorFromKeys', () => {
   it('refuses keys an accelerator cannot name safely', () => {
     expect(press('Semicolon', { ctrl: true })).toEqual({ kind: 'unsupported' });
     expect(press('Tab', { alt: true })).toEqual({ kind: 'unsupported' });
+  });
+});
+
+describe('usesAltGr', () => {
+  it('flags Ctrl with Alt, which many keyboards type as AltGr', () => {
+    expect(usesAltGr('CommandOrControl+Alt+Space')).toBe(true);
+    expect(usesAltGr('Alt+Control+Shift+K')).toBe(true);
+    expect(usesAltGr('CmdOrCtrl+Option+D')).toBe(true);
+  });
+
+  it('leaves other combinations alone', () => {
+    expect(usesAltGr('CommandOrControl+Shift+Space')).toBe(false);
+    expect(usesAltGr('Alt+F9')).toBe(false);
+    expect(usesAltGr('Super+Alt+D')).toBe(false);
   });
 });
