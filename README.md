@@ -94,4 +94,4 @@ The product is Vozella and the app uses that name throughout. The internal `http
 
 ## License
 
-No license has been chosen yet, so all rights are reserved for now.
+[MIT](LICENSE)
