@@ -2,7 +2,7 @@
  * Live and offline accuracy of the real engine on a folder of Spanish recordings. Gated: it runs
  * only on Windows with `VOZELLA_ASR_EVAL=1`, and is skipped by the normal unit run.
  *
- *   VOZELLA_ASR_EVAL=1 pnpm --filter @vozella/desktop exec vitest run live-accuracy
+ *   VOZELLA_ASR_EVAL=1 pnpm exec bun test --isolate live-accuracy
  *
  * Corpus: `VOZELLA_ASR_EVAL_DIR` (default C:\Code\vozella-spikes\asr\eval). Each `name.wav`
  * (16 kHz mono PCM16) may have a `name.ref.txt` reference. Without one, the offline transcript is
