@@ -1,5 +1,6 @@
 export * from './active-audio-apps';
 export * from './capture-sources';
+export * from './clipping-ratio';
 export * from './import-service';
 export * from './level-meter';
 export * from './microphone-preview';

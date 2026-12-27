@@ -3,6 +3,7 @@ export * from './asr-types';
 export * from './backend-status';
 export * from './cloud-speech-engine';
 export * from './committed-line';
+export * from './eval/transcript-metrics';
 export * from './engine-catalog';
 export * from './engine-installer';
 export * from './highlights';
