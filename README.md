@@ -68,6 +68,16 @@ pnpm package
 
 `pnpm package` writes an unsigned NSIS installer to `apps/desktop/release/`.
 
+`pnpm package:store` writes an MSIX package for the Microsoft Store to `apps/desktop/release-store/`. The Store signs it, so it needs no certificate. To upload it, first set the values from the app's Product identity page in Partner Center:
+
+| Variable | Partner Center value |
+| --- | --- |
+| `VOZELLA_STORE_IDENTITY_NAME` | Package/Identity/Name |
+| `VOZELLA_STORE_PUBLISHER` | Package/Identity/Publisher |
+| `VOZELLA_STORE_PUBLISHER_NAME` | Package/Properties/PublisherDisplayName |
+
+Without them the package gets a local identity that the Store refuses. The package version is the app version with the major raised by one (0.24.0 becomes 1.24.0.0), because the Store refuses versions that start with 0.
+
 Every push to `main` that touches the app builds the installer on GitHub Actions and publishes it as the latest release, which is what the landing page links to.
 
 ## Project layout

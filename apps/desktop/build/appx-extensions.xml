@@ -1,0 +1,6 @@
+
+        <!-- "Open Vozella when Windows starts". Off until the user turns the setting on. The id is
+             STARTUP_TASK_ID in src/main/open-at-login/store-login-item.ts. -->
+        <desktop:Extension Category="windows.startupTask" Executable="app\Vozella.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="VozellaStartup" Enabled="false" DisplayName="Vozella" />
+        </desktop:Extension>

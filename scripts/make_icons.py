@@ -1,4 +1,4 @@
-"""Draw the Vozella icons from the mark: the docs/brand SVGs, or the Electron app icons.
+"""Draw the Vozella icons from the mark: the docs/brand SVGs, the Electron app icons, or the Store tiles.
 
 The mark is five flat bars hung from one line. Their lengths trace a V, so it
 reads as the initial and as a sound level at once. It sits on a 24-unit grid,
@@ -6,9 +6,10 @@ which keeps it sharp at taskbar size. Needs Pillow, which the app does not:
 
     python scripts/make_icons.py                           # docs/brand
     python scripts/make_icons.py --electron-out DIR        # only DIR/icon.ico and DIR/tray.ico
+    python scripts/make_icons.py --store-out DIR           # only the Microsoft Store tiles, in DIR
     python scripts/make_icons.py --check-brand             # fail if docs/brand differs from the geometry
 
-With --electron-out nothing else is written: docs/brand stays untouched.
+With --electron-out or --store-out nothing else is written: docs/brand stays untouched.
 """
 from __future__ import annotations
 
@@ -109,6 +110,7 @@ BRAND_VARIANTS = {
 # The window and installer icon, and the smaller set the tray picks from.
 ICON_SIZES = [16, 24, 32, 48, 64, 256]
 TRAY_SIZES = [16, 20, 24, 32, 48]
+STORE_ICON_SIZES = [16, 24, 32, 48, 256]
 
 
 def save_ico(path: Path, sizes: list[int]) -> None:
@@ -127,6 +129,28 @@ def write_electron(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     save_ico(out / "icon.ico", ICON_SIZES)
     save_ico(out / "tray.ico", TRAY_SIZES)
+
+
+def tile(width: int, height: int) -> Image.Image:
+    """The paper mark centred on a clear tile; the manifest gives the background color."""
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    size = min(width, height)
+    image.paste(render(size, None, PAPER), ((width - size) // 2, (height - size) // 2))
+    return image
+
+
+def write_store(out: Path) -> None:
+    """The Microsoft Store package tiles, under the names electron-builder looks for."""
+    out.mkdir(parents=True, exist_ok=True)
+    render(50, INK, PAPER).save(out / "StoreLogo.png")
+    tile(150, 150).save(out / "Square150x150Logo.png")
+    tile(44, 44).save(out / "Square44x44Logo.png")
+    tile(310, 150).save(out / "Wide310x150Logo.png")
+    # The taskbar and Start list draw these as they are, in the dark and the light theme.
+    for size in STORE_ICON_SIZES:
+        for form in ("unplated", "lightunplated"):
+            name = f"Square44x44Logo.targetsize-{size}_altform-{form}.png"
+            render(size, INK, PAPER).save(out / name)
 
 
 def check_brand() -> bool:
@@ -150,12 +174,16 @@ def write_brand() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--electron-out", type=Path, help="write only the Electron icons here")
+    parser.add_argument("--store-out", type=Path, help="write only the Store tiles here")
     parser.add_argument("--check-brand", action="store_true", help="compare docs/brand, write nothing")
     args = parser.parse_args()
     if args.check_brand:
         return 0 if check_brand() else 1
     if args.electron_out is not None:
         write_electron(args.electron_out)
+        return 0
+    if args.store_out is not None:
+        write_store(args.store_out)
         return 0
     write_brand()
     return 0

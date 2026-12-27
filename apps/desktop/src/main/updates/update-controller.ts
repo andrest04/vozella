@@ -201,10 +201,14 @@ export function disabledUpdates(currentVersion: string): UpdatesService {
   };
 }
 
-/** Only an installed release updates itself; dev, e2e and fake-native builds never check. */
+/**
+ * Only an installed release updates itself; dev, e2e and fake-native builds never check, and the
+ * Microsoft Store updates its own package.
+ */
 export function updatesEnabled(
   isPackaged: boolean,
   env: Readonly<Record<string, string | undefined>>,
+  isStoreBuild = false,
 ): boolean {
-  return isPackaged && env.VOZELLA_E2E !== '1' && env.VOZELLA_FAKE_NATIVE !== '1';
+  return !isStoreBuild && isPackaged && env.VOZELLA_E2E !== '1' && env.VOZELLA_FAKE_NATIVE !== '1';
 }

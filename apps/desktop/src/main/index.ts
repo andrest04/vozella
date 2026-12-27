@@ -21,6 +21,7 @@ import { MeetingBusyRegistry, readEngineChoices, Workspace } from '@vozella/core
 import {
   JsonWindowStateStore,
   createNativePorts,
+  loadNativeAddon,
   createThreadedDocumentExtractor,
   ForbiddenDataRootError,
   LibraryRuntime,
@@ -130,7 +131,13 @@ import { activateMainWindow } from './windows/activate-main-window';
 import { resolveIconPath } from './windows/app-icon-path';
 import { createMainWindow } from './windows/main-window';
 import { electronLoginItem } from './open-at-login/electron-login-item';
-import { isHiddenLaunch, OpenAtLogin, showMainWindowOnReady } from './open-at-login/open-at-login';
+import {
+  HIDDEN_LAUNCH_ARG,
+  isHiddenLaunch,
+  OpenAtLogin,
+  showMainWindowOnReady,
+} from './open-at-login/open-at-login';
+import { launchedByStore, storeLoginItem } from './open-at-login/store-login-item';
 import { loadWindowPlacement, trackWindowState } from './windows/window-state';
 import { createDictationOverlayWindow } from './windows/dictation-overlay-window';
 import { createMeetingPromptWindow } from './windows/meeting-prompt-window';
@@ -471,6 +478,12 @@ function main(): void {
     broadcast,
   });
 
+  /** The addon for the startup task, loaded only in a Store install. */
+  const loadStoreAddon = () =>
+    // A real require, so the bundler leaves the .node load to runtime.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    loadNativeAddon(nativeAddonPath, (file) => require(file) as unknown);
+
   /** The kill-on-close job that leaves no llama-server behind. Without it the sidecar watchdog runs. */
   function loadProcessJob() {
     try {
@@ -633,14 +646,14 @@ function main(): void {
 
       // Open at login: the OS entry follows the setting, restored here and rewritten on a toggle.
       const openAtLogin = new OpenAtLogin({
-        port: electronLoginItem(app),
+        port: process.windowsStore ? storeLoginItem(loadStoreAddon) : electronLoginItem(app),
         packaged: app.isPackaged,
         logger: logger.child('open-at-login'),
       });
       void library.settings
         .load()
         .then((saved) => {
-          openAtLogin.reconcile(saved.openAtLogin);
+          void openAtLogin.reconcile(saved.openAtLogin);
         })
         .catch((error: unknown) => {
           logger.warn('could not read the open at login setting', { error: String(error) });
@@ -670,7 +683,7 @@ function main(): void {
         broadcast,
         onSettingsSaved: (patch) => {
           if (changesTranscriptionEngine(patch)) void transcriptionController.refreshStatus();
-          if (typeof patch.openAtLogin === 'boolean') openAtLogin.apply(patch.openAtLogin);
+          if (typeof patch.openAtLogin === 'boolean') void openAtLogin.apply(patch.openAtLogin);
           if (dictation && changesDictation(patch)) {
             refreshDictationSettings(dictation, logger.child('dictation'));
           }
@@ -978,6 +991,8 @@ function main(): void {
       // Automatic updates (installed releases only): the install asks the same exit gates.
       const updates = composeUpdates({
         isPackaged: app.isPackaged,
+        // An MSIX install; the Store updates it.
+        isStoreBuild: process.windowsStore,
         env: process.env,
         currentVersion: appVersion,
         logger: logger.child('updates'),
@@ -1038,11 +1053,17 @@ function main(): void {
         },
       );
       const placement = await loadWindowPlacement(windowStateStore, screen);
-      const startsInTray = mode !== 'test' && isHiddenLaunch(process.argv);
+      // The Store's startup task passes no arguments, so its start gets the flag here.
+      const launchArgs =
+        process.windowsStore && launchedByStore(loadStoreAddon, process.argv)
+          ? [...process.argv, HIDDEN_LAUNCH_ARG]
+          : process.argv;
+      const startsInTray = mode !== 'test' && isHiddenLaunch(launchArgs);
+      if (startsInTray) logger.info('started at sign in: waiting in the tray');
       mainWindow = createMainWindow({
         devServerUrl,
         // A start at sign in stays in the tray; the tray or a second launch shows the window.
-        showOnReady: showMainWindowOnReady({ mode, env: process.env, argv: process.argv }),
+        showOnReady: showMainWindowOnReady({ mode, env: process.env, argv: launchArgs }),
         startInTray: startsInTray,
         theme: resolvedTheme(),
         placement,

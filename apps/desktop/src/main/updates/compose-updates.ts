@@ -12,6 +12,8 @@ import {
 
 export interface ComposeUpdatesDeps {
   readonly isPackaged: boolean;
+  /** Installed as an MSIX package (`process.windowsStore`). */
+  readonly isStoreBuild: boolean;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly currentVersion: string;
   readonly logger: Logger;
@@ -49,7 +51,7 @@ export const nodeTimers: UpdateTimers = {
  * the checks run only in an installed release. Returns the stop for the quit path.
  */
 export function composeUpdates(deps: ComposeUpdatesDeps): { stop: () => void } {
-  if (!updatesEnabled(deps.isPackaged, deps.env)) {
+  if (!updatesEnabled(deps.isPackaged, deps.env, deps.isStoreBuild)) {
     registerUpdatesHandlers({ server: deps.server, updates: disabledUpdates(deps.currentVersion) });
     return { stop: () => undefined };
   }

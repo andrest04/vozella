@@ -60,6 +60,9 @@ function stubAddon(overrides: Partial<NativeAddon> = {}): NativeAddon {
       sent: (backspaces + text.length) * 2,
       expected: (backspaces + text.length) * 2,
     }),
+    startupTaskEnabled: () => Promise.resolve(false),
+    setStartupTask: (_id, enabled) => Promise.resolve(enabled),
+    launchedByStartupTask: () => false,
     startKeyHook: () => ({
       setChord: () => undefined,
       setEscapeCapture: () => undefined,
