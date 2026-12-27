@@ -10,7 +10,6 @@ import {
   isCloudTranscriptionKind,
   LIVE_DROP_WARNING_PERCENT,
   LOCAL_TRANSCRIPTION_ENGINE,
-  type CloudLiveText,
   type CloudTranscriptionEngine,
   type CloudTranscriptionKind,
 } from '@vozella/core';
@@ -45,17 +44,6 @@ import { useEngineActions } from './use-engine-actions';
 import { useEngineInstall } from './use-engine-install';
 import { useEngineStatus } from './use-engine-status';
 import { useSpeakerModel } from './use-speaker-model';
-
-/**
- * The words that depend on how the live text of a cloud engine arrives: the line under its name
- * in the engine choice, and the description of the live switch. `{0}` is the provider's name.
- */
-const LIVE_TEXT_KEYS: Readonly<
-  Record<CloudLiveText, { readonly choice: StringKey; readonly live: StringKey }>
-> = {
-  pieces: { choice: 'Ui_TranscriptionCloudHelp', live: 'Ui_LiveCloudDescription' },
-  streaming: { choice: 'Ui_TranscriptionStreamingHelp', live: 'Ui_LiveStreamingDescription' },
-};
 
 export interface TranscriptionSectionProps {
   /** The Settings page snapshot: which cloud engines have their key, and the saved cloud model. */
@@ -191,7 +179,7 @@ export function TranscriptionSection({ page, model }: TranscriptionSectionProps)
       ),
       description: t('Ui_TranscriptionLocalHelp'),
     },
-    ...CLOUD_TRANSCRIPTION_ENGINE_LIST.map(({ kind, liveText }): RadioOption => {
+    ...CLOUD_TRANSCRIPTION_ENGINE_LIST.map(({ kind }): RadioOption => {
       const name = t(KEY_PROVIDER_NAME_KEYS[kind]);
       const keySet = page.transcriptionKeys[kind];
       const keyText = t(keySet ? 'Ui_SummaryEngineKeySaved' : 'Ui_SummaryEngineNeedsKey');
@@ -206,7 +194,7 @@ export function TranscriptionSection({ page, model }: TranscriptionSectionProps)
             <span className="sr-only">, {keyText}</span>
           </span>
         ),
-        description: t(LIVE_TEXT_KEYS[liveText].choice, name),
+        description: t('Ui_TranscriptionStreamingHelp', name),
         trailing: (
           <span
             aria-hidden="true"
@@ -328,7 +316,7 @@ export function TranscriptionSection({ page, model }: TranscriptionSectionProps)
               ? t('Ui_LiveNeedsKey', cloudName)
               : t('Ui_LiveNeedsEngine')
             : cloud
-              ? t(LIVE_TEXT_KEYS[CLOUD_TRANSCRIPTION_ENGINES[cloud].liveText].live, cloudName)
+              ? t('Ui_LiveStreamingDescription', cloudName)
               : t('Ui_LiveTranscriptionDescription')
         }
       >

@@ -4,11 +4,7 @@ import {
   type CloudTranscriptionKind,
   type TranscriptionEngineKind,
 } from '../settings/cloud-transcription-engines';
-import {
-  CloudSpeechEngine,
-  type CloudSpeechEngineDeps,
-  type CloudSpeechTimer,
-} from './cloud-speech-engine';
+import { CloudSpeechEngine, type CloudSpeechTimer } from './cloud-speech-engine';
 import type {
   CreateRecognizerOptions,
   RecognizerSource,
@@ -51,16 +47,33 @@ export class LocalSpeechEngineProvider implements SpeechEngineProvider {
   }
 }
 
-export interface CloudSpeechEngineProviderDeps extends Omit<CloudSpeechEngineDeps, 'client'> {
+export interface CloudSpeechEngineProviderDeps {
+  /** The backoff and rate limit waits of the uploads. */
+  readonly timer: CloudSpeechTimer;
+  /**
+   * The wait of a session's open timeout. Apart from `timer`: this one must really wait (a clock
+   * that resolves every wait at once would give a session up at once).
+   */
+  readonly streamingTimer: CloudSpeechTimer;
   readonly kind: CloudTranscriptionKind;
   readonly keys: Pick<ApiKeyStore, 'has'>;
-  /** The client of this provider, built when a pass starts. */
+  /** The upload client of this provider, built when a pass over recorded audio starts. */
   readonly client: () => SpeechToTextClient;
+  /** The streaming provider of this kind, built when a live pass starts. */
+  readonly streaming: () => StreamingSpeechProvider;
+  /**
+   * A live pass lost audio: the failure (null for a full buffer, the cancellation for a stream
+   * closed before it finished) and how much. For the log.
+   */
+  readonly onLost?: (error: unknown, lostMs: number) => void;
 }
 
 /**
- * A cloud transcription engine: ready when its key is stored, with nothing to install. Speaker
- * labels are always off, whatever the pass asks for: the endpoint returns no speakers.
+ * A cloud transcription engine. The profile of the pass picks the way the audio travels: a live
+ * pass opens one streaming session and hears the words as they are said; an `offline` pass (the
+ * pass after Stop, an imported file, a re-transcription) uploads the finished recording through
+ * the provider's `SpeechToTextClient`. Ready when its key is stored, with nothing to install.
+ * Speaker labels are always off, whatever the pass asks for: the endpoint returns no speakers.
  */
 export class CloudSpeechEngineProvider implements SpeechEngineProvider {
   constructor(private readonly deps: CloudSpeechEngineProviderDeps) {}
@@ -74,69 +87,23 @@ export class CloudSpeechEngineProvider implements SpeechEngineProvider {
   }
 
   async create(options: CreateRecognizerOptions = {}): Promise<SessionRecognizer> {
-    const { timer, onLost, pacer } = this.deps;
-    const engine = new CloudSpeechEngine({
-      client: this.deps.client(),
-      timer,
-      ...(onLost ? { onLost } : {}),
-      ...(pacer ? { pacer } : {}),
-    });
-    const recognizer = await engine.createRecognizer(
-      { latency: options.latency ?? 'live' },
-      options.cancel,
-    );
+    const live = isLiveProfile(options.latency ?? 'live');
+    const recognizer = live
+      ? await this.streamingEngine().createRecognizer({ latency: 'live' }, options.cancel)
+      : await this.uploadEngine().createRecognizer({ latency: 'offline' }, options.cancel);
     return { recognizer, diarization: false };
   }
-}
 
-export interface StreamingSpeechEngineProviderDeps extends CloudSpeechEngineProviderDeps {
-  /**
-   * The streaming provider of this kind, built when a live pass starts. Null when there is none
-   * to build: the live pass then arrives in pieces through `client`, like any other cloud engine.
-   */
-  readonly streaming: () => StreamingSpeechProvider | null;
-  /**
-   * The wait of a session's open timeout. Apart from `timer`, which paces the uploads: this one
-   * must really wait (a clock that resolves every wait at once would give a session up at once).
-   */
-  readonly streamingTimer: CloudSpeechTimer;
-}
-
-/**
- * A cloud transcription engine whose live text is streamed. The profile of the pass picks the way
- * the audio travels: a `live` pass opens one streaming session and hears the words as they are
- * said; an `offline` pass (the pass after Stop, an imported file, a re-transcription) uploads the
- * finished recording through the provider's `SpeechToTextClient`, with the pacing and retries of
- * the cloud speech engine. Both report lost audio to the same `onLost`. Ready when the key is
- * stored, like every cloud engine.
- */
-export class StreamingSpeechEngineProvider implements SpeechEngineProvider {
-  /** The same provider as an engine that uploads: the offline profile, and the fallback. */
-  private readonly uploads: CloudSpeechEngineProvider;
-
-  constructor(private readonly deps: StreamingSpeechEngineProviderDeps) {
-    this.uploads = new CloudSpeechEngineProvider(deps);
-  }
-
-  get kind(): CloudTranscriptionKind {
-    return this.deps.kind;
-  }
-
-  isReady(): Promise<boolean> {
-    return this.uploads.isReady();
-  }
-
-  async create(options: CreateRecognizerOptions = {}): Promise<SessionRecognizer> {
-    if (!isLiveProfile(options.latency ?? 'live')) return this.uploads.create(options);
-    const provider = this.deps.streaming();
-    if (provider === null) return this.uploads.create(options);
-    const { streamingTimer, onLost } = this.deps;
-    const engine = new StreamingSpeechEngine({
-      provider,
+  private streamingEngine(): StreamingSpeechEngine {
+    const { streaming, streamingTimer, onLost } = this.deps;
+    return new StreamingSpeechEngine({
+      provider: streaming(),
       timer: streamingTimer,
       ...(onLost ? { onLost } : {}),
     });
-    const recognizer = await engine.createRecognizer({ latency: 'live' }, options.cancel);
-    return { recognizer, diarization: false };
+  }
+
+  private uploadEngine(): CloudSpeechEngine {
+    return new CloudSpeechEngine({ client: this.deps.client(), timer: this.deps.timer });
   }
 }

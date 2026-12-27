@@ -1,11 +1,7 @@
 import {
-  ApiProviderError,
-  cloudTranscriptionProvider,
-  isTranscriptionProviderKind,
+  CLOUD_TRANSCRIPTION_ENGINES,
   resolveCloudTranscriptionModel,
-  TRANSCRIPTION_PROVIDERS,
   type ApiKeyStore,
-  type AppSettings,
   type CloudSpeechTimer,
   type CloudTranscriptionKind,
   type SpeechToTextClient,
@@ -36,7 +32,6 @@ export interface CloudSpeechToTextDeps {
 
 export interface CloudSpeechToTextChoice {
   readonly kind: CloudTranscriptionKind;
-  readonly settings: AppSettings;
   /**
    * The saved transcription model. It is used only when this engine lists it: one setting holds
    * the model of whichever engine was selected when it was saved, so anything else (null, blank, a
@@ -45,36 +40,25 @@ export interface CloudSpeechToTextChoice {
   readonly model?: string | null;
 }
 
-/** The endpoint of the provider, or the failure every adapter gives when none is set. */
-function requireBaseUrl(choice: CloudSpeechToTextChoice): string {
-  const provider = cloudTranscriptionProvider(choice.kind);
-  const baseUrl = provider.resolveBaseUrl(choice.settings);
-  if (baseUrl === null) {
-    throw new ApiProviderError(provider.displayName, 'Unknown', 'No base URL is set.');
-  }
-  return baseUrl;
-}
-
 /**
  * The `SpeechToTextClient` of a cloud transcription engine, for audio that is already recorded:
- * the endpoint, name and key of its provider, the chosen model, and the adapter of its protocol.
+ * the endpoint, name and key of its provider, the chosen model, and its adapter.
  * The key is the one saved for that kind; a missing key fails with `KeyMissing` before any request.
  */
 export function createCloudSpeechToTextClient(
   deps: CloudSpeechToTextDeps,
   choice: CloudSpeechToTextChoice,
 ): SpeechToTextClient {
-  const options = {
-    displayName: cloudTranscriptionProvider(choice.kind).displayName,
-    baseUrl: requireBaseUrl(choice),
+  const { displayName, baseUrl } = CLOUD_TRANSCRIPTION_ENGINES[choice.kind];
+  // One provider today. Another one switches on `choice.kind` here to pick its adapter.
+  return new ElevenLabsSpeechToTextClient({
+    displayName,
+    baseUrl,
     model: resolveCloudTranscriptionModel(choice.kind, choice.model),
     apiKey: () => deps.keys.get(choice.kind),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
     ...(deps.timeoutMs === undefined ? {} : { timeoutMs: deps.timeoutMs }),
-  };
-  // One protocol today, ElevenLabs Scribe. A provider with its own API switches on
-  // `CLOUD_TRANSCRIPTION_ENGINES[choice.kind].protocol` here to pick its adapter.
-  return new ElevenLabsSpeechToTextClient(options);
+  });
 }
 
 export interface StreamingSpeechDeps {
@@ -89,15 +73,13 @@ export interface StreamingSpeechDeps {
 
 /**
  * The key check of a live session of `kind` that never opened: the same request Verify sends in
- * Settings for that provider, which says whether it takes the key. A kind with no key check of
- * its own (an API engine; none streams today) asks nothing, so the failure stays a connection one.
+ * Settings for that provider, which says whether it takes the key.
  */
 function liveKeyCheck(
   deps: StreamingSpeechDeps,
   kind: CloudTranscriptionKind,
 ): LiveKeyCheckRequest {
-  if (!isTranscriptionProviderKind(kind)) return () => Promise.resolve();
-  const provider = TRANSCRIPTION_PROVIDERS[kind];
+  const provider = CLOUD_TRANSCRIPTION_ENGINES[kind];
   return (key, cancel) =>
     verifyTranscriptionProviderKey(provider, key, deps.fetch, {
       cancel,
@@ -114,28 +96,21 @@ export interface StreamingSpeechChoice extends CloudSpeechToTextChoice {
 }
 
 /**
- * The `StreamingSpeechProvider` of a cloud transcription engine, for the live pass, or null when
- * its protocol has no streaming form (its live text arrives in pieces through the client above).
- * Whoever selects the engine of a pass puts the streaming speech engine in front of this for the
- * live pass and keeps `createCloudSpeechToTextClient` behind the cloud speech engine for the rest.
+ * The `StreamingSpeechProvider` of a cloud transcription engine, for the live pass.
  */
 export function createStreamingSpeechProvider(
   deps: StreamingSpeechDeps,
   choice: StreamingSpeechChoice,
-): StreamingSpeechProvider | null {
+): StreamingSpeechProvider {
   const { kind } = choice;
-  const live = () => ({
-    displayName: cloudTranscriptionProvider(kind).displayName,
-    baseUrl: requireBaseUrl(choice),
+  const { displayName, baseUrl } = CLOUD_TRANSCRIPTION_ENGINES[kind];
+  return new ElevenLabsLiveSpeechProvider({
+    displayName,
+    baseUrl,
     apiKey: () => deps.keys.get(kind),
     timer: deps.timer,
     checkKey: liveKeyCheck(deps, kind),
     ...(deps.socket ? { socket: deps.socket } : {}),
-  });
-  // One protocol today, ElevenLabs Scribe, and it streams. A provider with its own API switches
-  // on `CLOUD_TRANSCRIPTION_ENGINES[kind].protocol` here to pick its adapter.
-  return new ElevenLabsLiveSpeechProvider({
-    ...live(),
     // The setting names the batch model; the stream uses its realtime pair.
     model: elevenLabsLiveModel(resolveCloudTranscriptionModel(kind, choice.model)),
     ...(choice.dictation === true ? { pauseCommitMs: ELEVENLABS_DICTATION_PAUSE_MS } : {}),

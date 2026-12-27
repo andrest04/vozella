@@ -1,6 +1,5 @@
 export * from './api-providers';
 export * from './cloud-transcription-engines';
-export * from './transcription-provider-table';
 export * from './engine-readiness';
 export * from './engine-choices';
 export * from './cli-providers';

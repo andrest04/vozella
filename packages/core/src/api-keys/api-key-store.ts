@@ -1,11 +1,11 @@
 import type { ApiProviderKind } from '../library/settings';
-import type { TranscriptionProviderKind } from '../settings/transcription-provider-table';
+import type { CloudTranscriptionKind } from '../settings/cloud-transcription-engines';
 
 /**
- * Every kind a key is stored under: an API engine (summaries and chat, and transcription where
- * the provider offers it) or a transcription-only provider.
+ * Every kind a key is stored under: an API engine (summaries and chat) or a cloud
+ * transcription engine.
  */
-export type ApiKeyKind = ApiProviderKind | TranscriptionProviderKind;
+export type ApiKeyKind = ApiProviderKind | CloudTranscriptionKind;
 
 /**
  * Port: the user's API keys (BYOK), one per kind. The adapter encrypts them at rest and lives in

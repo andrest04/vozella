@@ -1,14 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { API_PROVIDER_KINDS, parseSettingsJson, serializeSettings } from '../library/settings';
-import {
-  TRANSCRIPTION_PROVIDERS,
-  TRANSCRIPTION_PROVIDER_KINDS,
-} from './transcription-provider-table';
+import { API_ENGINE_LIST } from './api-engine-table';
 import {
   CLOUD_TRANSCRIPTION_ENGINES,
   CLOUD_TRANSCRIPTION_ENGINE_LIST,
   CLOUD_TRANSCRIPTION_KINDS,
-  cloudTranscriptionProvider,
   isCloudTranscriptionKind,
   LOCAL_TRANSCRIPTION_ENGINE,
   REMOVED_CLOUD_TRANSCRIPTION_KINDS,
@@ -24,10 +20,9 @@ describe('the cloud transcription engine table', () => {
   });
 
   it.each(Object.entries(CLOUD_TRANSCRIPTION_ENGINES))(
-    'files %s under its own kind, which holds a key: an API engine or a transcription-only provider',
+    'files %s under its own kind',
     (key, engine) => {
       expect(engine.kind).toBe(key);
-      expect([...API_PROVIDER_KINDS, ...TRANSCRIPTION_PROVIDER_KINDS]).toContain(engine.kind);
     },
   );
 
@@ -49,15 +44,38 @@ describe('the cloud transcription engine table', () => {
     },
   );
 
-  it('names the protocol each provider speaks and how its live text arrives', () => {
-    expect(
-      CLOUD_TRANSCRIPTION_ENGINE_LIST.map((engine) => [
-        engine.kind,
-        engine.protocol,
-        engine.liveText,
-      ]),
-    ).toEqual([['ElevenLabs', 'elevenlabs-scribe', 'streaming']]);
+  it('checks an ElevenLabs key by asking for a realtime Scribe token, with the bare key in xi-api-key', () => {
+    expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs).toMatchObject({
+      displayName: 'ElevenLabs',
+      nameKey: 'Ui_ElevenLabsName',
+      baseUrl: 'https://api.elevenlabs.io/v1',
+      keyCheck: {
+        method: 'POST',
+        path: '/single-use-token/realtime_scribe',
+        header: 'xi-api-key',
+        authScheme: null,
+      },
+    });
   });
+
+  it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)(
+    '$kind: a fixed https endpoint without a trailing slash',
+    (engine) => {
+      expect(engine.baseUrl).toMatch(/^https:\/\/[a-z0-9.-]+(\/[a-z0-9/-]*[a-z0-9])?$/);
+      expect(engine.keyCheck.path).toMatch(/^\/[a-z0-9/_-]+$/);
+      // A header name in lower case, as `fetch` sends it.
+      expect(engine.keyCheck.header).toMatch(/^[a-z][a-z0-9-]*$/);
+    },
+  );
+
+  it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)(
+    '$kind is not a summary or chat engine: no API engine has its kind or name',
+    (engine) => {
+      expect(API_PROVIDER_KINDS as readonly string[]).not.toContain(engine.kind);
+      expect(API_ENGINE_LIST.map((api) => api.displayName)).not.toContain(engine.displayName);
+      expect(API_ENGINE_LIST.map((api) => api.nameKey as string)).not.toContain(engine.nameKey);
+    },
+  );
 
   it('links the page of each provider where a key is created', () => {
     expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.keyPageUrl).toBe(
@@ -72,22 +90,6 @@ describe('the cloud transcription engine table', () => {
       expect(engine.keyPageUrl).toMatch(/^https:\/\/[a-z0-9.-]+\/[a-z0-9/-]*$/);
     },
   );
-
-  it('records the limits the chunking engine must respect', () => {
-    // ElevenLabs documents no per-minute or per-hour quota and no minimum billed length.
-    expect(CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs.limits).toEqual({
-      requestsPerMinute: null,
-      audioSecondsPerHour: null,
-      minBilledSeconds: null,
-    });
-  });
-});
-
-describe('where the name, the endpoint and the key of a cloud engine come from', () => {
-  it('ElevenLabs resolves to its transcription-only provider', () => {
-    expect(cloudTranscriptionProvider('ElevenLabs')).toBe(TRANSCRIPTION_PROVIDERS.ElevenLabs);
-    expect(cloudTranscriptionProvider('ElevenLabs').displayName).toBe('ElevenLabs');
-  });
 });
 
 describe('isCloudTranscriptionKind', () => {

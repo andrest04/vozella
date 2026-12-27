@@ -1,7 +1,6 @@
 import {
   CancelSource,
   ManualSpeechTimer,
-  readSettings,
   type ApiProviderError,
   type SpeechToTextRequest,
 } from '@vozella/core';
@@ -43,7 +42,7 @@ describe('createCloudSpeechToTextClient: the adapter of each protocol', () => {
     const fake = new FakeFetch({ chunks: [JSON.stringify(ELEVENLABS_ANSWER)] });
     const made = createCloudSpeechToTextClient(
       { keys: new FakeApiKeyStore({ ElevenLabs: ELEVENLABS_KEY }), fetch: fake.fetch },
-      { kind: 'ElevenLabs', settings: readSettings({}) },
+      { kind: 'ElevenLabs' },
     );
     expect(made).toBeInstanceOf(ElevenLabsSpeechToTextClient);
     expect((await made.transcribe(chunk(), none())).text).toBe('Hola.');
@@ -61,7 +60,7 @@ describe('createCloudSpeechToTextClient: the adapter of each protocol', () => {
     const fake = new FakeFetch({ chunks: [JSON.stringify(ELEVENLABS_ANSWER)] });
     const made = createCloudSpeechToTextClient(
       { keys: new FakeApiKeyStore({ ElevenLabs: ELEVENLABS_KEY }), fetch: fake.fetch },
-      { kind: 'ElevenLabs', settings: readSettings({}), model },
+      { kind: 'ElevenLabs', model },
     );
     await made.transcribe(chunk(), none());
     expect(fake.calls[0]?.form?.get('model_id')).toBe(sent);
@@ -71,7 +70,7 @@ describe('createCloudSpeechToTextClient: the adapter of each protocol', () => {
     const fake = new FakeFetch({});
     const made = createCloudSpeechToTextClient(
       { keys: new FakeApiKeyStore(), fetch: fake.fetch },
-      { kind: 'ElevenLabs', settings: readSettings({}) },
+      { kind: 'ElevenLabs' },
     );
     await expect(made.transcribe(chunk(), none())).rejects.toMatchObject({
       kind: 'KeyMissing',
@@ -97,9 +96,8 @@ describe('createStreamingSpeechProvider', () => {
         fetch: fake.fetch,
         socket: sockets.factory,
       },
-      { kind: 'ElevenLabs', settings: readSettings({}), model, dictation },
+      { kind: 'ElevenLabs', model, dictation },
     );
-    if (provider === null) throw new Error('ElevenLabs must stream');
     const closed: (ApiProviderError | null)[] = [];
     const heard: string[] = [];
     const session = provider.open(

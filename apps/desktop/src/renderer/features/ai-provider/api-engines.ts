@@ -6,7 +6,7 @@ import type {
 } from '@vozella/contracts';
 import {
   API_ENGINE_LIST,
-  TRANSCRIPTION_PROVIDER_LIST,
+  CLOUD_TRANSCRIPTION_ENGINE_LIST,
   type ApiEngine,
   type ApiProviderId,
 } from '@vozella/core';
@@ -30,14 +30,14 @@ export const API_NAME_KEYS = Object.fromEntries(
 
 /**
  * Catalog key of the product name of everything that holds a key: the API engines, and the
- * providers that only transcribe (core's `TRANSCRIPTION_PROVIDERS`). The key row and the
+ * providers that only transcribe (core's `CLOUD_TRANSCRIPTION_ENGINES`). The key row and the
  * transcription section name a provider from here. The lists above stay the API engines only, so
  * a transcription-only provider is never offered for summaries or chat.
  */
 export const KEY_PROVIDER_NAME_KEYS: Readonly<Record<ApiKeyKindDto, StringKey>> = {
   ...API_NAME_KEYS,
   ...(Object.fromEntries(
-    TRANSCRIPTION_PROVIDER_LIST.map((provider): [TranscriptionProviderKindDto, StringKey] => [
+    CLOUD_TRANSCRIPTION_ENGINE_LIST.map((provider): [TranscriptionProviderKindDto, StringKey] => [
       provider.kind,
       provider.nameKey,
     ]),

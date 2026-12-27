@@ -107,10 +107,9 @@ export function composeTranscription(deps: ComposeTranscriptionDeps): Transcript
           ? new FakeSpeechToTextClient(fakeSpeechToTextOptionsFromEnv(deps.env))
           : createCloudSpeechToTextClient(
               { keys: deps.apiKeys, ...(deps.fetch ? { fetch: deps.fetch } : {}) },
-              { kind, settings, model: settings.cloudTranscriptionModelId },
+              { kind, model: settings.cloudTranscriptionModelId },
             ),
-      // The live session of an engine that streams. The runtime asks only for such an engine (the
-      // engine table says which), so the fake build answers every ask with its scripted session.
+      // The live session of an engine. The fake build answers every ask with its scripted session.
       // Both wait in real time: the fake's delay, and the adapter's KeepAlive while it is silent.
       // A dictation's session makes its words final at each short pause.
       streaming: (kind, settings, use) =>
@@ -131,7 +130,6 @@ export function composeTranscription(deps: ComposeTranscriptionDeps): Transcript
               },
               {
                 kind,
-                settings,
                 model: settings.cloudTranscriptionModelId,
                 dictation: use === 'dictation',
               },

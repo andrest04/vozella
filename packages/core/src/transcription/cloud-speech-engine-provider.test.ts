@@ -2,8 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiKeyKind } from '../api-keys/api-key-store';
 import { CancelSource } from '../cancel';
 import { ApiProviderError } from '../summaries/api-failure';
-import { CloudRequestPacer, CLOUD_MIN_REQUEST_INTERVAL_MS } from './cloud-speech-engine';
-import { StreamingSpeechEngineProvider } from './speech-engine-provider';
+import { CloudSpeechEngineProvider } from './speech-engine-provider';
 import { STREAMING_OPEN_TIMEOUT_MS, STREAMING_REOPEN_DELAYS_MS } from './streaming-speech-engine';
 import {
   FakeSpeechTimer,
@@ -16,31 +15,30 @@ const RATE = 1000;
 const audio = (durationMs: number): Float32Array =>
   new Float32Array((durationMs * RATE) / 1000).fill(0.5);
 
-function setup(options: { keys?: readonly ApiKeyKind[]; streaming?: boolean } = {}) {
+function setup(options: { keys?: readonly ApiKeyKind[] } = {}) {
   const streaming = new ScriptedStreamingSpeechProvider();
   const recorded = new ScriptedSpeechToTextClient();
-  // The uploads are paced on a clock that never sleeps; a session waits on one that really waits.
+  // The uploads wait on a clock that never sleeps; a session waits on one that really waits.
   const timer = new FakeSpeechTimer();
   const streamingTimer = new ManualSpeechTimer();
   const lost: { error: unknown; lostMs: number }[] = [];
-  const streamings = vi.fn(() => (options.streaming === false ? null : streaming));
+  const streamings = vi.fn(() => streaming);
   const clients = vi.fn(() => recorded);
   const keys = options.keys ?? ['ElevenLabs'];
-  const provider = new StreamingSpeechEngineProvider({
+  const provider = new CloudSpeechEngineProvider({
     kind: 'ElevenLabs',
     keys: { has: (kind) => Promise.resolve(keys.includes(kind)) },
     streaming: streamings,
     client: clients,
     timer,
     streamingTimer,
-    pacer: new CloudRequestPacer(),
     onLost: (error, lostMs) => lost.push({ error, lostMs }),
   });
   return { provider, streaming, recorded, streamings, clients, timer, streamingTimer, lost };
 }
 
 const stream = async (
-  provider: StreamingSpeechEngineProvider,
+  provider: CloudSpeechEngineProvider,
   latency: 'live' | 'offline' | undefined,
 ) => {
   const created = await provider.create(latency === undefined ? {} : { latency });
@@ -52,7 +50,7 @@ const stream = async (
   return { created, stream: opened };
 };
 
-describe('StreamingSpeechEngineProvider', () => {
+describe('CloudSpeechEngineProvider', () => {
   it('is the cloud kind it was given, ready when the key of that kind is stored', async () => {
     const { provider } = setup();
     expect(provider.kind).toBe('ElevenLabs');
@@ -108,16 +106,6 @@ describe('StreamingSpeechEngineProvider', () => {
     expect(streaming.sessions).toEqual([]);
   });
 
-  it('offline passes keep the request pacing of the provider', async () => {
-    const { provider, timer } = setup();
-    for (let pass = 0; pass < 2; pass += 1) {
-      const offline = await stream(provider, 'offline');
-      await offline.stream.push(audio(1_000), RATE);
-      await offline.stream.drain?.();
-    }
-    expect(timer.waits).toEqual([CLOUD_MIN_REQUEST_INTERVAL_MS]);
-  });
-
   it('a live session that fails tells the same listener as a failed upload', async () => {
     const { provider, streaming, lost } = setup();
     const live = await stream(provider, 'live');
@@ -155,13 +143,5 @@ describe('StreamingSpeechEngineProvider', () => {
     await live.push(audio(100), RATE);
     cancel.cancel();
     expect(streaming.sessions[0]?.closed).toBe(true);
-  });
-
-  it('without a streaming provider the live pass falls back to pieces through the client', async () => {
-    const { provider, recorded } = setup({ streaming: false });
-    const live = await stream(provider, 'live');
-    await live.stream.push(audio(1_000), RATE);
-    await live.stream.drain?.();
-    expect(recorded.requests).toHaveLength(1);
   });
 });

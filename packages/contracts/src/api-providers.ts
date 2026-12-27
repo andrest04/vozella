@@ -21,6 +21,6 @@ export const API_PROVIDER_IDS = API_PROVIDERS.map((provider) => provider.id);
 /**
  * The providers that only transcribe, with the user's own key. They are not API engines: no
  * summary, chat or setup schema lists them. It restates the kinds of core's
- * `TRANSCRIPTION_PROVIDERS` table, and the same test compares the two.
+ * `CLOUD_TRANSCRIPTION_ENGINES` table, and the same test compares the two.
  */
 export const TRANSCRIPTION_PROVIDER_KINDS = ['ElevenLabs'] as const;

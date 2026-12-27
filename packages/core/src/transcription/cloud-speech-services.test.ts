@@ -3,12 +3,7 @@ import { CancelSource, type CancelSignal } from '../cancel';
 import type { ApiKeyKind } from '../api-keys/api-key-store';
 import { ApiProviderError } from '../summaries/api-failure';
 import { AsrBackendStatus } from './backend-status';
-import { CLOUD_LIVE_CHUNK_TARGET_MS } from './cloud-speech-engine';
-import {
-  LIVE_QUEUE_CAPACITY,
-  LIVE_STOP_DEADLINE_MS,
-  LiveTranscriptionService,
-} from './live-service';
+import { LIVE_STOP_DEADLINE_MS, LiveTranscriptionService } from './live-service';
 import { MicActivityTimeline } from './mic-activity';
 import { TranscriptionService } from './offline-service';
 import { TranscriptionCancelledError } from './ports';
@@ -22,24 +17,63 @@ import {
   FakeSpeechTimer,
   ManualSpeechTimer,
   ScriptedSpeechToTextClient,
+  ScriptedStreamingSpeechProvider,
+  type ScriptedStreamingSpeechSession,
 } from './test-kit';
 
 const RATE = 16_000;
 const seconds = (count: number): Float32Array => new Float32Array(count * RATE).fill(0.25);
 
+/** Answers for all the audio a session was sent with one word, `word<n>` for session `n`. */
+class AnsweringStreamingProvider extends ScriptedStreamingSpeechProvider {
+  /** When set, a finished session never answers (a provider that is behind). */
+  silent = false;
+
+  override open(
+    ...[options, listener]: Parameters<ScriptedStreamingSpeechProvider['open']>
+  ): ScriptedStreamingSpeechSession {
+    super.open(options, listener);
+    const session = this.last;
+    session.finish = () => {
+      session.finished = true;
+      if (this.silent) return;
+      this.answer(session);
+      listener.closed(null);
+    };
+    listener.opened();
+    return session;
+  }
+
+  get last(): ScriptedStreamingSpeechSession {
+    const session = this.sessions.at(-1);
+    if (session === undefined) throw new Error('no session was opened');
+    return session;
+  }
+
+  answer(session = this.last): void {
+    const text = `word${String(this.sessions.indexOf(session))}`;
+    session.listener.final({
+      text,
+      words: [{ text, startMs: 100, endMs: 200 }],
+      processedMs: (session.sentSamples * 1000) / session.options.sampleRate,
+    });
+  }
+}
+
 function cloud(keys: readonly ApiKeyKind[] = ['ElevenLabs']) {
   const client = new ScriptedSpeechToTextClient();
   const timer = new FakeSpeechTimer();
-  const lost: unknown[] = [];
+  const streaming = new AnsweringStreamingProvider();
   const clients = vi.fn(() => client);
   const provider = new CloudSpeechEngineProvider({
     kind: 'ElevenLabs',
     keys: { has: (kind) => Promise.resolve(keys.includes(kind)) },
     client: clients,
+    streaming: () => streaming,
     timer,
-    onLost: (error) => lost.push(error),
+    streamingTimer: new ManualSpeechTimer(),
   });
-  return { client, clients, timer, lost, provider };
+  return { client, clients, streaming, provider };
 }
 
 function local() {
@@ -65,20 +99,6 @@ function local() {
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 80; i += 1) await Promise.resolve();
 };
-
-/** Lets held uploads go one by one until `done` settles. */
-async function releasing<T>(client: ScriptedSpeechToTextClient, done: Promise<T>): Promise<T> {
-  const state = { settled: false };
-  const marked = done.finally(() => {
-    state.settled = true;
-  });
-  marked.catch(() => undefined);
-  for (let i = 0; i < 200 && !state.settled; i += 1) {
-    await settle();
-    client.release();
-  }
-  return marked;
-}
 
 /** Waits for something the services do on their own time. */
 async function until(condition: () => boolean): Promise<void> {
@@ -128,7 +148,7 @@ describe('speech engine providers', () => {
   it('cloud: builds its client when a pass starts, one per pass', async () => {
     const { provider, clients } = cloud();
     expect(clients).not.toHaveBeenCalled();
-    await provider.create({ latency: 'live' });
+    await provider.create({ latency: 'offline' });
     await provider.create({ latency: 'offline' });
     expect(clients).toHaveBeenCalledTimes(2);
   });
@@ -228,84 +248,20 @@ describe('offline pass over a cloud engine', () => {
 });
 
 describe('live pass over a cloud engine', () => {
-  it('stop transcribes the tail and waits for it, and the draft is complete', async () => {
-    const { client, provider } = cloud();
+  it('stop waits for the last words, and the draft is complete', async () => {
+    const { client, streaming, provider } = cloud();
     const live = new LiveTranscriptionService({ factory: provider });
     const updates: string[] = [];
     live.onTranscriptUpdated((update) => updates.push(update.committedText));
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: true });
     await feed(live, 3);
-    await settle();
-    expect(client.requests).toHaveLength(0);
+    expect(updates).toEqual([]);
     const text = await live.stop();
-    expect(client.requests).toHaveLength(1);
-    expect(text).toBe('[00:00.10-00:00.20] piece0');
+    expect(streaming.sessions).toHaveLength(1);
+    expect(client.requests).toHaveLength(0);
+    expect(text).toBe('[00:00.10-00:00.20] word0');
     expect(updates.at(-1)).toBe(text);
     expect(live.lastDraftIsComplete).toBe(true);
-  });
-
-  it('shows each piece as it comes back while recording', async () => {
-    const { provider } = cloud();
-    const live = new LiveTranscriptionService({ factory: provider });
-    const updates: string[] = [];
-    live.onTranscriptUpdated((update) => updates.push(update.committedText));
-    await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    await feed(live, CLOUD_LIVE_CHUNK_TARGET_MS / 1000 + 1);
-    await settle();
-    // One more frame lets the loop pull the result of the piece that came back.
-    await feed(live, 1);
-    await settle();
-    expect(updates.at(-1)).toBe('[00:00.10-00:00.20] piece0');
-    await live.stop();
-  });
-
-  it('uploads slower than real time drop nothing: the audio waits in the engine', async () => {
-    const { client, provider } = cloud();
-    const status = new AsrBackendStatus();
-    const live = new LiveTranscriptionService({ factory: provider, status });
-    await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.hold();
-    // Far more frames than the frame queue holds, while the first upload is still out.
-    await feed(live, 40);
-    expect(40 * 5).toBeGreaterThan(LIVE_QUEUE_CAPACITY);
-    await settle();
-    expect(client.inFlight).toBe(1);
-    const text = await releasing(client, live.stop());
-    const sent = client.requests.reduce((sum, request) => sum + request.samples.length, 0);
-    expect(sent).toBe(40 * RATE);
-    expect(text.split('\n')).toHaveLength(client.requests.length);
-    expect(status.lastLiveDrops).toEqual({ droppedMs: 0, totalMs: 40_000 });
-    expect(live.lastDraftIsComplete).toBe(true);
-  });
-
-  it('a piece that failed is a recorded gap: the draft is not complete', async () => {
-    const { client, provider, lost } = cloud();
-    const status = new AsrBackendStatus();
-    const live = new LiveTranscriptionService({ factory: provider, status });
-    await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.errors = [new ApiProviderError('ElevenLabs', 'Unknown', 'boom')];
-    await feed(live, 16);
-    await settle();
-    await feed(live, 4);
-    const text = await live.stop();
-    expect(lost).toHaveLength(1);
-    // The transcript looks whole, so the gap is carried beside it.
-    expect(text).toBe('[00:15.10-00:15.20] piece1');
-    expect(live.lastDraftIsComplete).toBe(false);
-    expect(status.lastLiveDrops).toEqual({ droppedMs: 15_000, totalMs: 20_000 });
-  });
-
-  it('a failure waiting cannot fix ends the uploads; the recording goes on', async () => {
-    const { client, provider } = cloud();
-    const live = new LiveTranscriptionService({ factory: provider });
-    await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.errors = [new ApiProviderError('ElevenLabs', 'QuotaExceeded')];
-    await feed(live, 16);
-    await settle();
-    await feed(live, 30);
-    expect(await live.stop()).toBe('');
-    expect(client.requests).toHaveLength(1);
-    expect(live.lastDraftIsComplete).toBe(false);
   });
 
   it('a new session forgets the result of the one before', async () => {
@@ -412,8 +368,8 @@ function stopping(live: LiveTranscriptionService) {
 }
 
 describe('Stop with a cloud engine that is behind', () => {
-  it('waits for the uploads no longer than the deadline, then cancels them', async () => {
-    const { client, provider } = cloud();
+  it('waits for the session no longer than the deadline, then closes it', async () => {
+    const { streaming, provider } = cloud();
     const status = new AsrBackendStatus();
     const deadline = stopDeadline();
     const errors: unknown[] = [];
@@ -424,11 +380,11 @@ describe('Stop with a cloud engine that is behind', () => {
       onError: (error) => errors.push(error),
     });
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.hold();
+    streaming.silent = true;
     await feed(live, 40);
     const stop = stopping(live);
     await settle();
-    // The upload is stalled: Stop is waiting, with the deadline running.
+    // The provider is behind: Stop is waiting, with the deadline running.
     expect(stop.draft).toBeNull();
     expect(deadline.state.requestedMs).toBe(LIVE_STOP_DEADLINE_MS);
     expect(LIVE_STOP_DEADLINE_MS).toBe(25_000);
@@ -436,16 +392,16 @@ describe('Stop with a cloud engine that is behind', () => {
     deadline.state.elapse();
     await settle();
     expect(stop.draft).toBe('');
-    expect(client.cancels[0]?.cancelled).toBe(true);
-    expect(client.requests).toHaveLength(1);
+    expect(streaming.last.closed).toBe(true);
+    expect(streaming.sessions).toHaveLength(1);
     expect(live.lastDraftIsComplete).toBe(false);
     // Nothing of the take was transcribed, and the status says so.
     expect(status.lastLiveDrops).toEqual({ droppedMs: 40_000, totalMs: 40_000 });
     expect(errors).toHaveLength(1);
   });
 
-  it('a draft whose last pieces were cut off at the deadline is not complete', async () => {
-    const { client, provider } = cloud();
+  it('a draft whose last words were cut off at the deadline is not complete', async () => {
+    const { streaming, provider } = cloud();
     const status = new AsrBackendStatus();
     const deadline = stopDeadline();
     const live = new LiveTranscriptionService({
@@ -455,66 +411,23 @@ describe('Stop with a cloud engine that is behind', () => {
     });
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
     await feed(live, 16);
+    streaming.answer();
     await settle();
-    client.hold();
+    streaming.silent = true;
     await feed(live, 20);
     const stop = stopping(live);
     await settle();
     deadline.state.elapse();
     await settle();
-    // The draft has text and looks whole, but 21 s of the take never came back: the pass after
+    // The draft has text and looks whole, but 20 s of the take never came back: the pass after
     // Stop must run.
-    expect(stop.draft).toBe('[00:00.10-00:00.20] piece0');
+    expect(stop.draft).toBe('[00:00.10-00:00.20] word0');
     expect(live.lastDraftIsComplete).toBe(false);
-    expect(status.lastLiveDrops).toEqual({ droppedMs: 21_000, totalMs: 36_000 });
-  });
-
-  it('stays prompt when the client never answers', async () => {
-    const { client, provider } = cloud();
-    const deadline = stopDeadline();
-    const live = new LiveTranscriptionService({ factory: provider, stopWait: deadline.wait });
-    await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.transcribe = () => new Promise<never>(() => undefined);
-    await feed(live, 3);
-    const stop = stopping(live);
-    await settle();
-    expect(stop.draft).toBeNull();
-    deadline.state.elapse();
-    await settle();
-    expect(stop.draft).toBe('');
-    expect(live.lastDraftIsComplete).toBe(false);
-  });
-
-  it('wins over a rate limit that asked the engine to hold its requests', async () => {
-    const client = new ScriptedSpeechToTextClient();
-    const deadline = stopDeadline();
-    // A clock that does not move: the hold lasts until something cancels it.
-    const provider = new CloudSpeechEngineProvider({
-      kind: 'ElevenLabs',
-      keys: { has: () => Promise.resolve(true) },
-      client: () => client,
-      timer: new ManualSpeechTimer(),
-    });
-    const live = new LiveTranscriptionService({ factory: provider, stopWait: deadline.wait });
-    await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
-    client.errors = [
-      new ApiProviderError('ElevenLabs', 'RateLimited', null, undefined, 30 * 60_000),
-    ];
-    await feed(live, 16);
-    await settle();
-    expect(client.requests).toHaveLength(1);
-    const stop = stopping(live);
-    await settle();
-    expect(stop.draft).toBeNull();
-    deadline.state.elapse();
-    await settle();
-    expect(stop.draft).toBe('');
-    expect(client.requests).toHaveLength(1);
-    expect(live.lastDraftIsComplete).toBe(false);
+    expect(status.lastLiveDrops).toEqual({ droppedMs: 20_000, totalMs: 36_000 });
   });
 
   it('a Stop that ends in time is not cut, and releases the deadline', async () => {
-    const { client, provider } = cloud();
+    const { streaming, provider } = cloud();
     const deadline = stopDeadline();
     const errors: unknown[] = [];
     const live = new LiveTranscriptionService({
@@ -524,9 +437,9 @@ describe('Stop with a cloud engine that is behind', () => {
     });
     await live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
     await feed(live, 3);
-    expect(await live.stop()).toBe('[00:00.10-00:00.20] piece0');
+    expect(await live.stop()).toBe('[00:00.10-00:00.20] word0');
     expect(deadline.state.released).toBe(true);
-    expect(client.requests).toHaveLength(1);
+    expect(streaming.sessions).toHaveLength(1);
     expect(live.lastDraftIsComplete).toBe(true);
     // A deadline that elapses after the Stop is over does nothing.
     deadline.state.elapse();

@@ -1,14 +1,8 @@
-import {
-  CLOUD_TRANSCRIPTION_ENGINES,
-  defaultMeetingTitle,
-  isCloudTranscriptionKind,
-  type CloudLiveText,
-} from '@vozella/core';
+import { defaultMeetingTitle, isCloudTranscriptionKind } from '@vozella/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { FileUp, KeyRound, Link, Mic } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { StringKey } from '../../i18n/translate';
 import { Button, SectionHeader, cn, useToast } from '../../ui';
 import { useConnectedProjectDirectory } from '../meeting-list/project-directory';
 import { SourcesPanel, type SourcesSelection } from '../audio/SourcesPanel';
@@ -50,12 +44,6 @@ import {
 } from './use-recording';
 import { useLiveAskStore } from './use-live-ask';
 import { useTakeNotesRequest } from './use-take-notes';
-
-/** What the empty live canvas says with a cloud engine, by how its live text arrives. */
-const LIVE_HINT_KEYS: Readonly<Record<CloudLiveText, StringKey>> = {
-  pieces: 'Ui_LiveCloudHint',
-  streaming: 'Ui_LiveStreamingHint',
-};
 
 const NO_SELECTION: SourcesSelection = {
   microphone: null,
@@ -287,14 +275,13 @@ export function RecordRoute() {
   ]);
   const cloudEngine =
     engine !== null && isCloudTranscriptionKind(engine.engine) ? engine.engine : null;
-  // How the captions of a cloud engine arrive is a column of the engine table: in pieces they are
-  // a few seconds behind, streamed they follow the speech. Either way, when its live pass covers
-  // the take, that text is the saved transcript, not only a preview.
+  // The captions of a cloud engine follow the speech, and when its live pass covers the take that
+  // text is the saved transcript, not only a preview.
   const emptyText =
     engine && !engine.liveEnabled
       ? t('Ui_LiveSkipped')
       : cloudEngine
-        ? t(LIVE_HINT_KEYS[CLOUD_TRANSCRIPTION_ENGINES[cloudEngine].liveText])
+        ? t('Ui_LiveStreamingHint')
         : t('RecordPage_LiveTranscriptHint.Text');
   // The transcription engine is a cloud one without its key: the step is the key, in Settings.
   const addCloudKey = setup !== null && needsCloudKey(setup);

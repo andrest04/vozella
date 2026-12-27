@@ -6,7 +6,7 @@ import type {
   ModelEventDto,
   SettingsPageDto,
 } from '@vozella/contracts';
-import { isTranscriptionProviderKind } from '@vozella/core';
+import { isCloudTranscriptionKind } from '@vozella/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import type { ApiKeyAnswer } from '../ai-provider/ApiKeyField';
@@ -269,7 +269,7 @@ export function useSettingsPage(): SettingsPageModel {
     (kind: ApiKeyKindDto, key: string) =>
       keyCommand(
         () =>
-          isTranscriptionProviderKind(kind)
+          isCloudTranscriptionKind(kind)
             ? window.vozella.invoke('transcription.setProviderKey', { kind, key })
             : window.vozella.invoke('settings.setApiKey', { kind, key }),
         true,
@@ -281,7 +281,7 @@ export function useSettingsPage(): SettingsPageModel {
     (kind: ApiKeyKindDto) =>
       keyCommand(
         () =>
-          isTranscriptionProviderKind(kind)
+          isCloudTranscriptionKind(kind)
             ? window.vozella.invoke('transcription.clearProviderKey', { kind })
             : window.vozella.invoke('settings.clearApiKey', { kind }),
         true,
@@ -292,7 +292,7 @@ export function useSettingsPage(): SettingsPageModel {
   const verifyApiKey = useCallback(
     (kind: ApiKeyKindDto) =>
       keyCommand(async (): Promise<ApiKeyAnswer> => {
-        if (!isTranscriptionProviderKind(kind)) {
+        if (!isCloudTranscriptionKind(kind)) {
           return window.vozella.invoke('settings.verifyApiKey', { kind });
         }
         const answer = await window.vozella.invoke('transcription.verifyProviderKey', { kind });

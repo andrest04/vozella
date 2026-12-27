@@ -1,7 +1,5 @@
 import {
   AsrBackendStatus,
-  CLOUD_TRANSCRIPTION_ENGINES,
-  CloudRequestPacer,
   CloudSpeechEngineProvider,
   DICTATION_KEEP_WARM_MS,
   isFatalSpeechFailure,
@@ -11,7 +9,6 @@ import {
   NemoSpeechRecognizerFactory,
   resolveTranscriptionEngine,
   STREAMING_GEOMETRY,
-  StreamingSpeechEngineProvider,
   TranscriptionEngineInstaller,
   TranscriptionService,
   WarmRecognizerPool,
@@ -19,9 +16,7 @@ import {
   type AppSettings,
   type AsrEngine,
   type AudioFrameReader,
-  type CloudSpeechEngineProviderDeps,
   type CloudSpeechTimer,
-  type CloudTranscriptionEngine,
   type CloudTranscriptionKind,
   type CreateRecognizerOptions,
   type DictationMode,
@@ -42,9 +37,8 @@ import { NemotronModelStore, type ModelStoreOptions } from './model-store';
 import { NemoSpeechRuntimeManager, type RuntimeManagerOptions } from './runtime-manager';
 import { WavFrameReader } from './wav-frame-reader';
 
-/** The cloud engine's clock in the app: the system time and real waits that a cancel cuts short. */
+/** The cloud engine's waits in the app: real time that a cancel cuts short. */
 export const systemSpeechTimer: CloudSpeechTimer = {
-  nowMs: () => Date.now(),
   wait: (ms, cancel) =>
     new Promise<void>((resolve) => {
       if (cancel.cancelled) {
@@ -73,18 +67,14 @@ export interface CloudTranscriptionOptions {
   readonly keys: Pick<ApiKeyStore, 'has'>;
   /** The client of a cloud engine, built with the settings read when the pass starts. */
   readonly client: (kind: CloudTranscriptionKind, settings: AppSettings) => SpeechToTextClient;
-  /**
-   * The streaming provider of a cloud engine whose live text is streamed, built with the settings
-   * read when the live pass starts. Asked only for an engine the table marks `streaming`; null, or
-   * leaving this out, makes that engine's live text arrive in pieces through `client`.
-   */
-  readonly streaming?: (
+  /** The streaming provider of a cloud engine, built with the settings read when a live pass starts. */
+  readonly streaming: (
     kind: CloudTranscriptionKind,
     settings: AppSettings,
     use: LiveTranscriptionUse,
-  ) => StreamingSpeechProvider | null;
+  ) => StreamingSpeechProvider;
   /**
-   * The clock of the uploads: their pacing, backoff and rate limit waits. Tests replace it with
+   * The waits of the uploads: their backoff and rate limits. Tests replace it with
    * one that never sleeps; the app uses {@link systemSpeechTimer}.
    */
   readonly timer?: CloudSpeechTimer;
@@ -153,11 +143,6 @@ export interface LiveTranscriptionFailure {
 /** Everything the transcription module builds from paths and an engine. */
 export class TranscriptionRuntime {
   private readonly liveFailureListeners = new Set<(failure: LiveTranscriptionFailure) => void>();
-  /**
-   * One pacer per provider for the life of the app: the provider counts the requests of a key,
-   * so the live pass, the pass after Stop and a re-transcription take turns from the same one.
-   */
-  private readonly pacers = new Map<CloudTranscriptionKind, CloudRequestPacer>();
   readonly status = new AsrBackendStatus();
   readonly models: EngineModelStore;
   readonly runtimes: RuntimeStore;
@@ -304,15 +289,6 @@ export class TranscriptionRuntime {
     );
   }
 
-  private pacerOf(kind: CloudTranscriptionKind): CloudRequestPacer {
-    let pacer = this.pacers.get(kind);
-    if (pacer === undefined) {
-      pacer = new CloudRequestPacer();
-      this.pacers.set(kind, pacer);
-    }
-    return pacer;
-  }
-
   /**
    * A live pass on a cloud engine stopped uploading because of a failure waiting cannot fix (the
    * key was refused, the account is out of credit, the model is unknown). The recording itself
@@ -328,11 +304,6 @@ export class TranscriptionRuntime {
   /**
    * The engine the settings select right now: the local one, or a cloud engine with the client
    * for these settings. Readiness, the Record gate and every pass go through it.
-   *
-   * How the live text of a cloud engine arrives is a column of the engine table, and it picks the
-   * provider here: `streaming` is one session per live pass with the recording uploaded for every
-   * other pass; `pieces` uploads the live audio a few seconds at a time. Both are ready with the
-   * key alone and report lost audio the same way.
    */
   async engine(): Promise<SpeechEngineProvider> {
     const { logger } = this.options;
@@ -373,27 +344,16 @@ export class TranscriptionRuntime {
     const saved = await settings.load();
     const kind = resolveTranscriptionEngine(saved);
     if (kind === 'Local') return local;
-    const uploads: CloudSpeechEngineProviderDeps = {
+    return new CloudSpeechEngineProvider({
       kind,
       keys: cloud.keys,
       client: () => cloud.client(kind, saved),
+      streaming: () => cloud.streaming(kind, saved, use),
       timer: cloud.timer ?? systemSpeechTimer,
-      pacer: this.pacerOf(kind),
+      streamingTimer: cloud.streamingTimer ?? systemSpeechTimer,
       onLost: (error, lostMs) => {
         onLost(kind, error, lostMs);
       },
-    };
-    // Read through the row's declared type: a value no row uses today is still handled.
-    const engine: CloudTranscriptionEngine = CLOUD_TRANSCRIPTION_ENGINES[kind];
-    switch (engine.liveText) {
-      case 'pieces':
-        return new CloudSpeechEngineProvider(uploads);
-      case 'streaming':
-        return new StreamingSpeechEngineProvider({
-          ...uploads,
-          streaming: () => cloud.streaming?.(kind, saved, use) ?? null,
-          streamingTimer: cloud.streamingTimer ?? systemSpeechTimer,
-        });
-    }
+    });
   }
 }

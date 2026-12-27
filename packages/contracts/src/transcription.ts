@@ -31,7 +31,7 @@ export const installProgressSchema = z.object({
 });
 export type InstallProgressDto = z.infer<typeof installProgressSchema>;
 
-/** The providers that only transcribe (core's `TRANSCRIPTION_PROVIDERS`). */
+/** The providers that only transcribe (core's `CLOUD_TRANSCRIPTION_ENGINES`). */
 export const transcriptionProviderKindSchema = z.enum(TRANSCRIPTION_PROVIDER_KINDS);
 export type TranscriptionProviderKindDto = z.infer<typeof transcriptionProviderKindSchema>;
 

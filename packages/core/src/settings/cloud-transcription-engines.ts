@@ -1,84 +1,93 @@
 import type { AppSettings } from '../library/settings';
-import { API_ENGINES, type ApiProviderKind } from './api-engine-table';
-import {
-  isTranscriptionProviderKind,
-  TRANSCRIPTION_PROVIDERS,
-  type TranscriptionProviderKind,
-} from './transcription-provider-table';
+
+/*
+ * This module imports types only, like `api-engine-table`, so `api-keys` can read the table without
+ * an import cycle.
+ */
 
 /**
- * How a provider takes audio. `elevenlabs-scribe` is ElevenLabs Scribe (the realtime WebSocket
- * while recording, `POST {baseUrl}/speech-to-text` for a finished file). A provider with its own
- * API adds a value here and its own adapter.
+ * How a stored key is checked without transcribing anything: a request of `method` to `path` under
+ * the provider's endpoint, with no body, that carries the key in `header`, after `authScheme` and
+ * a space when there is one (`Authorization: Token <key>`), else bare (`xi-api-key: <key>`). Any
+ * 2xx answer means the key is accepted.
  */
-export type CloudTranscriptionProtocol = 'elevenlabs-scribe';
-
-/**
- * How the text of a live recording arrives: in `pieces` a few seconds after they were said (each
- * piece is one upload), or `streaming`, word by word as it is said.
- */
-export type CloudLiveText = 'pieces' | 'streaming';
-
-/** What a provider documents about how much it takes. Null where it documents no number. */
-export interface CloudTranscriptionLimits {
-  readonly requestsPerMinute: number | null;
-  readonly audioSecondsPerHour: number | null;
-  /** A shorter request is billed as this many seconds, so very short pieces cost more. */
-  readonly minBilledSeconds: number | null;
+export interface TranscriptionKeyCheck {
+  readonly method: 'GET' | 'POST';
+  readonly path: string;
+  /** The header name in lower case, as `fetch` sends it. */
+  readonly header: string;
+  readonly authScheme: string | null;
 }
 
-/** What one row declares. `kind` is the row's key and the kind its key is stored under. */
+/** What one row declares. The saved `kind` (also the row's key) never changes. */
 interface CloudTranscriptionEngineDeclaration {
-  readonly kind: ApiProviderKind | TranscriptionProviderKind;
-  readonly protocol: CloudTranscriptionProtocol;
-  readonly liveText: CloudLiveText;
+  readonly kind: string;
+  /** The product name in errors and status lines. */
+  readonly displayName: string;
+  /** Catalog key of the product name in the UI. */
+  readonly nameKey: `Ui_${string}Name`;
+  /** The endpoint without a trailing slash. */
+  readonly baseUrl: string;
+  readonly keyCheck: TranscriptionKeyCheck;
   /** The models the app can ask this provider for. A saved id outside the list is not sent. */
   readonly models: readonly string[];
   /** The readable name of each suggested model, in the same order. */
   readonly modelNames: Readonly<Record<string, string>>;
   readonly defaultModel: string;
-  readonly limits: CloudTranscriptionLimits;
   /** The provider's own page where a signed-in user creates an API key. Always https. */
   readonly keyPageUrl: string;
 }
 
 /**
- * The providers that can transcribe, in the order the app offers them. A row adds nothing about
- * the name, the endpoint or the key: they come from the row of the same kind in `API_ENGINES` (a
- * provider that also writes summaries) or in `TRANSCRIPTION_PROVIDERS` (one that only transcribes),
- * with one key per kind in the `ApiKeyStore`, never in settings. A new provider is one row here on
- * top of its row in one of those two tables.
+ * The providers that transcribe in the cloud, each with the user's own key (BYOK), in the order the
+ * app offers them. They are not summary or chat engines, so they are not rows of `API_ENGINES`:
+ * nothing that lists the API engines ever shows them. What they share is the `ApiKeyStore`, which
+ * keeps one key per kind of either table, never in settings. What a new provider still needs by
+ * hand is listed in `api-provider-edit-points.test.tsx` (apps/desktop).
  *
- * Models and limits follow each provider's own docs.
+ * Models follow each provider's own docs.
  *
  * ElevenLabs (checked 2026-11-26): elevenlabs.io/docs/api-reference/speech-to-text/convert and
  * .../speech-to-text/v-1-speech-to-text-realtime. The setting names the batch model (`scribe_v2`,
  * `scribe_v3`); the live pass streams with its realtime pair (`scribe_v2_realtime`,
  * `scribe_v3_live`). `scribe_v2` is the default because the docs do not confirm `scribe_v3` as a
  * batch id yet. A file may be up to 15 h or 5 GB, far over the pieces the app uploads, and the docs
- * give no request or audio quota and no minimum billed length, so the limits are null. Keys are
- * created at elevenlabs.io/app/settings/api-keys.
+ * give no request or audio quota and no minimum billed length.
+ *
+ * The key goes bare in `xi-api-key` (elevenlabs.io/docs/api-reference/authentication). The key check
+ * asks for a single-use token of the realtime transcription
+ * (`POST /v1/single-use-token/realtime_scribe`, elevenlabs.io/docs/api-reference/tokens/create): the
+ * token is what opens a realtime Scribe session, so a key that can mint one can stream, and minting
+ * transcribes nothing (an unused token expires after 15 minutes). The docs do not say which scope of
+ * a restricted key the endpoint requires, nor which status a refused key gets: unverified until
+ * tried with a real key. `GET /v1/models` was the alternative; nothing says it needs the
+ * speech-to-text scope.
  */
 export const CLOUD_TRANSCRIPTION_ENGINES = {
   ElevenLabs: {
     kind: 'ElevenLabs',
-    protocol: 'elevenlabs-scribe',
-    liveText: 'streaming',
+    displayName: 'ElevenLabs',
+    nameKey: 'Ui_ElevenLabsName',
+    baseUrl: 'https://api.elevenlabs.io/v1',
+    keyCheck: {
+      method: 'POST',
+      path: '/single-use-token/realtime_scribe',
+      header: 'xi-api-key',
+      authScheme: null,
+    },
     models: ['scribe_v2', 'scribe_v3'],
     modelNames: { scribe_v2: 'Scribe v2', scribe_v3: 'Scribe v3' },
     defaultModel: 'scribe_v2',
-    limits: { requestsPerMinute: null, audioSecondsPerHour: null, minBilledSeconds: null },
     keyPageUrl: 'https://elevenlabs.io/app/settings/api-keys',
   },
-} as const satisfies Partial<
-  Record<ApiProviderKind | TranscriptionProviderKind, CloudTranscriptionEngineDeclaration>
->;
+} as const satisfies Readonly<Record<string, CloudTranscriptionEngineDeclaration>>;
 
 /** The kinds that can transcribe in the cloud. */
 export type CloudTranscriptionKind = keyof typeof CLOUD_TRANSCRIPTION_ENGINES;
 
 export interface CloudTranscriptionEngine extends CloudTranscriptionEngineDeclaration {
   readonly kind: CloudTranscriptionKind;
+  readonly nameKey: (typeof CLOUD_TRANSCRIPTION_ENGINES)[CloudTranscriptionKind]['nameKey'];
 }
 
 export const CLOUD_TRANSCRIPTION_ENGINE_LIST: readonly CloudTranscriptionEngine[] = Object.values(
@@ -91,31 +100,6 @@ export const isCloudTranscriptionKind = (
   kind: string | null | undefined,
 ): kind is CloudTranscriptionKind =>
   kind !== null && kind !== undefined && Object.hasOwn(CLOUD_TRANSCRIPTION_ENGINES, kind);
-
-/**
- * What a cloud transcription engine takes from the provider behind it. An API engine and a
- * transcription-only provider both have this shape.
- */
-export interface CloudTranscriptionProvider {
-  readonly kind: CloudTranscriptionKind;
-  /** The product name in errors and status lines. */
-  readonly displayName: string;
-  /** Catalog key of the product name in the UI. */
-  readonly nameKey: string;
-  /** Null when the user supplies the endpoint. */
-  readonly defaultBaseUrl: string | null;
-  /** The endpoint without a trailing slash; null when none is known. */
-  readonly resolveBaseUrl: (settings: AppSettings) => string | null;
-}
-
-/**
- * The provider that holds the name, endpoint and key of a cloud transcription engine: its
- * transcription-only provider, else the API engine of the same kind.
- */
-export const cloudTranscriptionProvider = (
-  kind: CloudTranscriptionKind,
-): CloudTranscriptionProvider =>
-  isTranscriptionProviderKind(kind) ? TRANSCRIPTION_PROVIDERS[kind] : API_ENGINES[kind];
 
 /**
  * The model an engine is asked for: the saved one, trimmed, when this engine lists it, else the

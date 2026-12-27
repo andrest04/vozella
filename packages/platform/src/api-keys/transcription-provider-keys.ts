@@ -3,12 +3,12 @@ import {
   API_KEY_SETTINGS_UI_KEYS,
   ApiProviderError,
   isApiProviderError,
-  TRANSCRIPTION_PROVIDERS,
+  CLOUD_TRANSCRIPTION_ENGINES,
   type ApiFailureKind,
   type ApiKeyStore,
   type CancelSignal,
-  type TranscriptionProvider,
-  type TranscriptionProviderKind,
+  type CloudTranscriptionEngine,
+  type CloudTranscriptionKind,
 } from '@vozella/core';
 import { apiBody, globalFetch } from '../api-providers/api-http';
 import { elevenLabsFailureFromHttpStatus } from '../transcription/elevenlabs-scribe';
@@ -28,7 +28,7 @@ export interface VerifyTranscriptionKeyOptions {
  * any API call.
  */
 const KEY_CHECK_FAILURES: Partial<
-  Record<TranscriptionProviderKind, (status: number, bodyText: string) => ApiFailureKind>
+  Record<CloudTranscriptionKind, (status: number, bodyText: string) => ApiFailureKind>
 > = {
   ElevenLabs: elevenLabsFailureFromHttpStatus,
 };
@@ -40,7 +40,7 @@ const KEY_CHECK_FAILURES: Partial<
  * RateLimited, Network...), so the same localized text explains it, and never carries the key.
  */
 export async function verifyTranscriptionProviderKey(
-  provider: TranscriptionProvider,
+  provider: CloudTranscriptionEngine,
   key: string | null,
   fetchImpl: typeof fetch = globalFetch,
   options: VerifyTranscriptionKeyOptions = {},
@@ -51,7 +51,7 @@ export async function verifyTranscriptionProviderKey(
   const classify = KEY_CHECK_FAILURES[provider.kind];
   const answer = apiBody(
     {
-      url: `${provider.defaultBaseUrl}${keyCheck.path}`,
+      url: `${provider.baseUrl}${keyCheck.path}`,
       method: keyCheck.method,
       headers: {
         [keyCheck.header]:
@@ -100,7 +100,7 @@ const STORE_UNAVAILABLE = API_KEY_SETTINGS_UI_KEYS.storeUnavailable;
 export class TranscriptionProviderKeys {
   constructor(private readonly deps: TranscriptionProviderKeysDeps) {}
 
-  async set(kind: TranscriptionProviderKind, key: string): Promise<TranscriptionKeyOutcome> {
+  async set(kind: CloudTranscriptionKind, key: string): Promise<TranscriptionKeyOutcome> {
     const { keys } = this.deps;
     if (!keys) return { status: 'failed', errorKey: STORE_UNAVAILABLE };
     try {
@@ -112,7 +112,7 @@ export class TranscriptionProviderKeys {
     }
   }
 
-  async clear(kind: TranscriptionProviderKind): Promise<TranscriptionKeyOutcome> {
+  async clear(kind: CloudTranscriptionKind): Promise<TranscriptionKeyOutcome> {
     const { keys } = this.deps;
     if (!keys) return { status: 'saved', keySet: false };
     try {
@@ -123,12 +123,17 @@ export class TranscriptionProviderKeys {
     }
   }
 
-  async verify(kind: TranscriptionProviderKind): Promise<TranscriptionKeyVerifyOutcome> {
+  async verify(kind: CloudTranscriptionKind): Promise<TranscriptionKeyVerifyOutcome> {
     try {
       const key = (await this.deps.keys?.get(kind)) ?? null;
-      await verifyTranscriptionProviderKey(TRANSCRIPTION_PROVIDERS[kind], key, this.deps.fetch, {
-        timeoutMs: this.deps.timeoutMs ?? TRANSCRIPTION_KEY_VERIFY_TIMEOUT_MS,
-      });
+      await verifyTranscriptionProviderKey(
+        CLOUD_TRANSCRIPTION_ENGINES[kind],
+        key,
+        this.deps.fetch,
+        {
+          timeoutMs: this.deps.timeoutMs ?? TRANSCRIPTION_KEY_VERIFY_TIMEOUT_MS,
+        },
+      );
       return { status: 'verified' };
     } catch (error) {
       const failure = isApiProviderError(error) ? error.kind : 'Unknown';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiProviderError, TRANSCRIPTION_PROVIDERS, type ApiKeyStore } from '@vozella/core';
+import { ApiProviderError, CLOUD_TRANSCRIPTION_ENGINES, type ApiKeyStore } from '@vozella/core';
 import { FakeApiKeyStore } from '../fakes/fake-api-key-store';
 import { FakeFetch, type FakeHttpReply } from '../fakes/fake-fetch';
 import {
@@ -8,7 +8,7 @@ import {
 } from './transcription-provider-keys';
 
 const KEY = 'xi-secret-key-123';
-const elevenLabs = TRANSCRIPTION_PROVIDERS.ElevenLabs;
+const elevenLabs = CLOUD_TRANSCRIPTION_ENGINES.ElevenLabs;
 
 /** The fake store through the port, which takes every kind that holds a key. */
 const emptyStore = (): ApiKeyStore => new FakeApiKeyStore();

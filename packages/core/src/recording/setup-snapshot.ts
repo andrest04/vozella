@@ -2,7 +2,7 @@ import { isApiProvider } from '../library/settings';
 import { API_ENGINES } from '../settings/api-providers';
 import { CLI_ENGINES } from '../settings/cli-providers';
 import {
-  cloudTranscriptionProvider,
+  CLOUD_TRANSCRIPTION_ENGINES,
   isCloudTranscriptionKind,
 } from '../settings/cloud-transcription-engines';
 import { findSummaryModel } from '../settings/summary-models';
@@ -81,7 +81,7 @@ function engineCard(facts: SetupFacts, readiness: Readiness): SetupCard {
   if (readiness.engineReady || !isCloudTranscriptionKind(engine)) return card;
   return {
     ...card,
-    detail: ref('Ui_ApiKeyMissing', cloudTranscriptionProvider(engine).displayName),
+    detail: ref('Ui_ApiKeyMissing', CLOUD_TRANSCRIPTION_ENGINES[engine].displayName),
     reason: 'key-missing',
   };
 }

@@ -68,11 +68,8 @@ function setup(
     localReady?: boolean;
     speakerLabels?: boolean;
     client?: FakeSpeechToTextOptions;
-    /**
-     * The streaming provider of the engine; defaults to the zero-delay fake. Null builds none, so
-     * the live text arrives in pieces through the client.
-     */
-    streaming?: StreamingSpeechProvider | null;
+    /** The streaming provider of the engine; defaults to the zero-delay fake. */
+    streaming?: StreamingSpeechProvider;
     /** How the app words a failure; defaults to the sentences of core. */
     formatFailure?: (error: unknown) => string;
   } = {},
@@ -106,18 +103,16 @@ function setup(
       keys,
       client: () => {
         const client = new FakeSpeechToTextClient({
-          // While the live text streams, an upload has another script than the live session
+          // An upload has another script than the live session
           // hears, so a test can tell which of the two transcribed.
-          phrases: [options.streaming === null ? 'uno dos tres cuatro' : 'alfa beta gamma delta'],
+          phrases: ['alfa beta gamma delta'],
           ...options.client,
         });
         clients.push(client);
         return client;
       },
       streaming: () =>
-        options.streaming === undefined
-          ? new FakeStreamingSpeechProvider({ phrases: ['uno dos tres cuatro'] })
-          : options.streaming,
+        options.streaming ?? new FakeStreamingSpeechProvider({ phrases: ['uno dos tres cuatro'] }),
       timer: new FakeSpeechTimer(),
       // A session waits on a clock that really waits; no test here lets it run out.
       streamingTimer: new ManualSpeechTimer(),
@@ -386,35 +381,6 @@ describe('the status after the engine setting or a key changed', () => {
   });
 });
 
-describe('a live pass the provider refuses', () => {
-  it('tells its listeners once, with the sentence of the failure', async () => {
-    const { controller, frameListeners } = setup({
-      streaming: null,
-      client: { failWith: 'KeyInvalid' },
-    });
-    const reasons: string[] = [];
-    const off = controller.onLiveFailure((reason) => reasons.push(reason));
-    await controller.startLive(null);
-    await record1s(frameListeners);
-    await controller.stopLive();
-    expect(reasons).toEqual(['Fake speech did not accept your API key. Check it in Settings.']);
-    off();
-  });
-
-  it('says nothing for a failure that only leaves a gap', async () => {
-    const { controller, frameListeners } = setup({
-      streaming: null,
-      client: { failWith: 'RateLimited' },
-    });
-    const reasons: string[] = [];
-    controller.onLiveFailure((reason) => reasons.push(reason));
-    await controller.startLive(null);
-    await record1s(frameListeners);
-    await controller.stopLive();
-    expect(reasons).toEqual([]);
-  });
-});
-
 describe('ensureEngine with a cloud engine', () => {
   it('is ready at once with the key, and downloads nothing', async () => {
     const { controller, models, runtimes, events } = setup();
@@ -449,33 +415,20 @@ describe('ensureEngine with a cloud engine', () => {
   });
 });
 
-describe('live pass with a cloud engine whose text arrives in pieces', () => {
-  it('transcribes through the cloud client, without speaker labels, and vouches for the draft', async () => {
+describe('live pass and the draft it leaves', () => {
+  it('a cloud engine leaves out speaker labels and vouches for the draft', async () => {
     const { controller, engine, clients, frameListeners, events } = setup({
-      streaming: null,
       speakerLabels: true,
     });
     expect(await controller.startLive(null)).toEqual({ active: true });
     await record1s(frameListeners);
     const draft = await controller.stopLive();
     expect(draft).toBe('[00:00.00-00:00.90] uno dos');
-    expect(clients).toHaveLength(1);
-    expect(clients[0]?.requests).toHaveLength(1);
+    expect(clients).toEqual([]);
     expect(engine.recognizers).toHaveLength(0);
     expect(controller.liveDraftIsFinal).toBe(true);
     const updates = events.filter((e) => e.channel === 'transcription.liveUpdate');
     expect((updates.at(-1)?.payload as { committedText: string }).committedText).toBe(draft);
-  });
-
-  it('a failed piece leaves a draft that is not final', async () => {
-    const { controller, frameListeners } = setup({
-      streaming: null,
-      client: { failWith: 'RateLimited' },
-    });
-    await controller.startLive(null);
-    await record1s(frameListeners);
-    expect(await controller.stopLive()).toBe('');
-    expect(controller.liveDraftIsFinal).toBe(false);
   });
 
   it('the local engine never marks its draft final', async () => {
@@ -499,7 +452,7 @@ describe('live pass with a cloud engine whose text arrives in pieces', () => {
   });
 
   it('a new take forgets the last one', async () => {
-    const { controller, frameListeners } = setup({ streaming: null });
+    const { controller, frameListeners } = setup();
     await controller.startLive(null);
     await record1s(frameListeners);
     await controller.stopLive();

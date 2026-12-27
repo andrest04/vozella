@@ -14,9 +14,8 @@ import {
 import {
   API_ENGINES,
   API_ENGINE_LIST,
-  CLOUD_TRANSCRIPTION_KINDS,
+  CLOUD_TRANSCRIPTION_ENGINE_LIST,
   readSettings,
-  TRANSCRIPTION_PROVIDER_LIST,
 } from '@vozella/core';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -45,8 +44,8 @@ import { ProviderMark } from './ProviderMark';
  * name each engine on purpose and change with the product, not with the code.
  *
  * A provider that only transcribes (ElevenLabs) is not an API key engine. Its one declaration is its
- * row in core's `TRANSCRIPTION_PROVIDERS` (packages/core/src/settings/transcription-provider-table.ts),
- * plus its row in `CLOUD_TRANSCRIPTION_ENGINES`. The last `describe` blocks list what it needs by
+ * row in core's `CLOUD_TRANSCRIPTION_ENGINES`
+ * (packages/core/src/settings/cloud-transcription-engines.ts). The last `describe` blocks list what it needs by
  * hand (its kind in contracts, its name in both locales, its mark) and prove it is in no summary,
  * chat or setup wizard list.
  */
@@ -161,17 +160,11 @@ describe('a transcription-only provider: its manual edit points', () => {
 
   it('contracts restates the kinds of the core table, in its order', () => {
     expect(transcriptionProviderKindSchema.options).toEqual(
-      TRANSCRIPTION_PROVIDER_LIST.map((provider) => provider.kind),
+      CLOUD_TRANSCRIPTION_ENGINE_LIST.map((provider) => provider.kind),
     );
   });
 
-  it('every one can be chosen to transcribe', () => {
-    for (const provider of TRANSCRIPTION_PROVIDER_LIST) {
-      expect(CLOUD_TRANSCRIPTION_KINDS as readonly string[]).toContain(provider.kind);
-    }
-  });
-
-  it.each(TRANSCRIPTION_PROVIDER_LIST)(
+  it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)(
     '$kind: $nameKey has text in English and Spanish, and the key row finds it',
     (provider) => {
       expect(english[provider.nameKey] ?? '').not.toBe('');
@@ -180,7 +173,7 @@ describe('a transcription-only provider: its manual edit points', () => {
     },
   );
 
-  it.each(TRANSCRIPTION_PROVIDER_LIST)('$kind draws a mark', (provider) => {
+  it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)('$kind draws a mark', (provider) => {
     const { container } = render(<ProviderMark kind={provider.kind} />);
     expect(container.querySelector('svg')).not.toBeNull();
   });
@@ -189,23 +182,26 @@ describe('a transcription-only provider: its manual edit points', () => {
 describe('a transcription-only provider is never a summary, chat or setup engine', () => {
   const lower = (values: readonly string[]): string[] => values.map((value) => value.toLowerCase());
 
-  it.each(TRANSCRIPTION_PROVIDER_LIST)('$kind is in no schema that lists engines', (provider) => {
-    const name = provider.kind.toLowerCase();
-    for (const schema of [
-      apiProviderKindSchema,
-      summaryApiKindSchema,
-      summaryProviderSchema,
-      selectableEngineKindSchema,
-      summarySetupKindSchema,
-      summaryProviderIdSchema,
-      chatEngineSchema,
-    ]) {
-      expect(lower(schema.options)).not.toContain(name);
-    }
-    expect(lower(Object.keys(settingsPageSchema.shape.api.shape))).not.toContain(name);
-  });
+  it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)(
+    '$kind is in no schema that lists engines',
+    (provider) => {
+      const name = provider.kind.toLowerCase();
+      for (const schema of [
+        apiProviderKindSchema,
+        summaryApiKindSchema,
+        summaryProviderSchema,
+        selectableEngineKindSchema,
+        summarySetupKindSchema,
+        summaryProviderIdSchema,
+        chatEngineSchema,
+      ]) {
+        expect(lower(schema.options)).not.toContain(name);
+      }
+      expect(lower(Object.keys(settingsPageSchema.shape.api.shape))).not.toContain(name);
+    },
+  );
 
-  it.each(TRANSCRIPTION_PROVIDER_LIST)(
+  it.each(CLOUD_TRANSCRIPTION_ENGINE_LIST)(
     '$kind is in no list the app offers engines from: Settings, the chat picker, the wizard',
     (provider) => {
       const name = provider.kind.toLowerCase();

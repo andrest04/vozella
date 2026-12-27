@@ -43,6 +43,7 @@ function setup(options: { cloud?: boolean; localReady?: boolean } = {}) {
   const keys = new FakeApiKeyStore();
   const clients: { kind: CloudTranscriptionKind; settings: AppSettings }[] = [];
   const made: FakeSpeechToTextClient[] = [];
+  const streaming = new FakeStreamingSpeechProvider({ phrases: ['uno dos tres cuatro'] });
   const runtime = new TranscriptionRuntime({
     transcriptionModelsDirectory: 'unused',
     nemoSpeechDirectory: 'unused',
@@ -63,11 +64,12 @@ function setup(options: { cloud?: boolean; localReady?: boolean } = {}) {
               made.push(client);
               return client;
             },
+            streaming: () => streaming,
             timer: new FakeSpeechTimer(),
           },
         }),
   });
-  return { runtime, engine, models, runtimes, settings, keys, clients, made };
+  return { runtime, engine, models, runtimes, settings, keys, clients, made, streaming };
 }
 
 const offline = (runtime: TranscriptionRuntime) =>
@@ -132,13 +134,13 @@ describe('TranscriptionRuntime: the selected engine', () => {
   });
 
   it('a pass keeps the engine it started with when the setting changes under it', async () => {
-    const { runtime, settings, engine, made } = setup();
+    const { runtime, settings, engine, streaming } = setup();
     await settings.update({ transcriptionEngine: 'ElevenLabs' });
     await runtime.live.start({ language: 'es', recordedAtMs: null, speakerDiarization: false });
     await settings.update({ transcriptionEngine: 'Local' });
     runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
     const text = await runtime.live.stop();
-    expect(made[0]?.requests).toHaveLength(1);
+    expect(streaming.sessions).toHaveLength(1);
     expect(text).toBe('[00:00.00-00:00.90] uno dos');
     expect(engine.recognizers).toHaveLength(0);
     expect(runtime.live.lastDraftIsComplete).toBe(true);
@@ -149,7 +151,7 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
   /** ElevenLabs selected with its key, and a streaming provider the test chooses. */
   async function streamingRuntime(
     options: {
-      streaming?: StreamingSpeechProvider | null;
+      streaming?: StreamingSpeechProvider;
       key?: boolean;
       audioSeconds?: number;
     } = {},
@@ -164,10 +166,8 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     const asked: CloudTranscriptionKind[] = [];
     const uses: LiveTranscriptionUse[] = [];
     const streaming =
-      options.streaming === undefined
-        ? new FakeStreamingSpeechProvider({ phrases: ['uno dos tres cuatro'] })
-        : options.streaming;
-    // The uploads are paced on a clock that never sleeps. The streaming engine never takes it.
+      options.streaming ?? new FakeStreamingSpeechProvider({ phrases: ['uno dos tres cuatro'] });
+    // The uploads wait on a clock that never sleeps. The streaming engine never takes it.
     const timer = new FakeSpeechTimer();
     const streamingTimer = new ManualSpeechTimer();
     const runtime = new TranscriptionRuntime({
@@ -356,20 +356,11 @@ describe('TranscriptionRuntime: an engine whose live text is streamed', () => {
     expect(failures).toEqual([]);
     expect(runtime.live.lastDraftIsComplete).toBe(false);
   });
-
-  it('with no streaming provider to build, its live text arrives in pieces through the client', async () => {
-    const { runtime, clients } = await streamingRuntime({ streaming: null });
-    await startLive(runtime);
-    runtime.live.pushFrame(new Float32Array(RATE).fill(0.25), RATE);
-    expect(await runtime.live.stop()).toBe('[00:00.00-00:00.90] alfa beta');
-    expect(clients.map((entry) => entry.kind)).toEqual(['ElevenLabs']);
-  });
 });
 
 describe('TranscriptionRuntime: a live pass that cannot go on', () => {
   /**
-   * A live pass on ElevenLabs with no streaming provider, so its text arrives in pieces, whose
-   * every upload fails with `failWith`, fed one piece of audio.
+   * A live pass on ElevenLabs whose every session is refused with `failWith`, fed a second of audio.
    */
   async function failingLivePass(failWith: string) {
     const engine = new FakeAsrEngine();
@@ -385,8 +376,9 @@ describe('TranscriptionRuntime: a live pass that cannot go on', () => {
       settings,
       cloud: {
         keys: new FakeApiKeyStore({ ElevenLabs: 'k' }),
-        client: () => new FakeSpeechToTextClient({ failWith }),
-        timer: new FakeSpeechTimer(),
+        client: () => new FakeSpeechToTextClient(),
+        streaming: () => new FakeStreamingSpeechProvider({ failWith }),
+        streamingTimer: new ManualSpeechTimer(),
       },
     });
     const failures: { engine: string; error: unknown }[] = [];
@@ -423,12 +415,11 @@ describe('TranscriptionRuntime: cloud passes', () => {
   function cloudRuntime(
     options: {
       audioSeconds?: number;
-      client?: () => FakeSpeechToTextClient;
+      streaming?: () => StreamingSpeechProvider;
       liveStopWait?: (ms: number, cancel: CancelSignal) => Promise<void>;
     } = {},
   ) {
     const settings = new InMemorySettingsStore();
-    const timer = new FakeSpeechTimer();
     const runtime = new TranscriptionRuntime({
       transcriptionModelsDirectory: 'unused',
       nemoSpeechDirectory: 'unused',
@@ -440,20 +431,22 @@ describe('TranscriptionRuntime: cloud passes', () => {
       settings,
       cloud: {
         keys: new FakeApiKeyStore({ ElevenLabs: 'k' }),
-        client: options.client ?? (() => new FakeSpeechToTextClient()),
-        timer,
+        client: () => new FakeSpeechToTextClient(),
+        streaming: options.streaming ?? (() => new FakeStreamingSpeechProvider()),
+        timer: new FakeSpeechTimer(),
+        streamingTimer: new ManualSpeechTimer(),
       },
       ...(options.liveStopWait ? { liveStopWait: options.liveStopWait } : {}),
     });
-    return { runtime, settings, timer };
+    return { runtime, settings };
   }
 
   it('Stop gives the live pass a deadline, then cuts it off and says the draft is not whole', async () => {
     const waits: number[] = [];
     let elapse = (): void => undefined;
     const { runtime, settings } = cloudRuntime({
-      // An upload that takes ten minutes: far past any Stop.
-      client: () => new FakeSpeechToTextClient({ delayMs: 600_000 }),
+      // A session that takes ten minutes to answer: far past any Stop.
+      streaming: () => new FakeStreamingSpeechProvider({ delayMs: 600_000 }),
       liveStopWait: (ms, cancel) =>
         new Promise<void>((resolve) => {
           waits.push(ms);
@@ -496,9 +489,9 @@ describe('TranscriptionRuntime: cloud passes', () => {
 
 describe('systemSpeechTimer', () => {
   it('waits, and stops waiting as soon as the pass is cancelled', async () => {
-    const before = systemSpeechTimer.nowMs();
+    const before = Date.now();
     await systemSpeechTimer.wait(5, new CancelSource().signal);
-    expect(systemSpeechTimer.nowMs()).toBeGreaterThanOrEqual(before);
+    expect(Date.now()).toBeGreaterThanOrEqual(before);
 
     const cancel = new CancelSource();
     const started = Date.now();
@@ -608,8 +601,8 @@ describe('TranscriptionRuntime: dictation', () => {
       settings,
       cloud: {
         keys: new FakeApiKeyStore({ ElevenLabs: 'k' }),
-        client: () => new FakeSpeechToTextClient({ failWith: 'KeyInvalid' }),
-        timer: new FakeSpeechTimer(),
+        client: () => new FakeSpeechToTextClient(),
+        streaming: () => new FakeStreamingSpeechProvider({ failWith: 'KeyInvalid' }),
       },
     });
     const failures: unknown[] = [];

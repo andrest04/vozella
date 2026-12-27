@@ -14,7 +14,7 @@ import {
   API_FAILURE_UI_KEYS,
   applyHighlights,
   CancelSource,
-  cloudTranscriptionProvider,
+  CLOUD_TRANSCRIPTION_ENGINES,
   droppedPercent,
   ensureEndedHeader,
   evaluateRetranscription,
@@ -235,7 +235,7 @@ export class TranscriptionController {
   private async notReadyMessage(engine: SpeechEngineProvider): Promise<string | null> {
     if (await engine.isReady()) return null;
     if (engine.kind === 'Local') return this.deps.t('Ui_RetranscriptionEngineNotInstalled');
-    const name = cloudTranscriptionProvider(engine.kind).displayName;
+    const name = CLOUD_TRANSCRIPTION_ENGINES[engine.kind].displayName;
     return this.deps.t(API_FAILURE_UI_KEYS.KeyMissing, name);
   }
 

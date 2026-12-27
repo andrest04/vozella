@@ -254,14 +254,11 @@ export class ScriptedSpeechToTextClient implements SpeechToTextClient {
   }
 }
 
-/** The cloud engine's clock for tests: it moves only when the engine waits, and never sleeps. */
+/** The cloud engine's waits for tests: each is recorded and ends at once. */
 export class FakeSpeechTimer implements CloudSpeechTimer {
-  now = 0;
   readonly waits: number[] = [];
-  nowMs = (): number => this.now;
   wait = (waitMs: number): Promise<void> => {
     this.waits.push(waitMs);
-    this.now += waitMs;
     return Promise.resolve();
   };
 }
@@ -274,8 +271,6 @@ export class ManualSpeechTimer implements CloudSpeechTimer {
   now = 0;
   readonly waits: number[] = [];
   private sleepers: { readonly at: number; readonly wake: () => void }[] = [];
-
-  nowMs = (): number => this.now;
 
   wait = (waitMs: number, cancel: CancelSignal): Promise<void> => {
     this.waits.push(waitMs);
