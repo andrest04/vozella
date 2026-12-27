@@ -26,8 +26,8 @@ export function showMainWindowOnReady(input: {
 
 /** The OS list of apps started at sign in. Windows matches an entry by its exact arguments. */
 export interface LoginItemPort {
-  isEnabled(args: readonly string[]): boolean;
-  set(enabled: boolean, args: readonly string[]): void;
+  isEnabled(args: readonly string[]): boolean | Promise<boolean>;
+  set(enabled: boolean, args: readonly string[]): void | Promise<void>;
 }
 
 export interface OpenAtLoginDeps {
@@ -41,32 +41,40 @@ const LOGIN_ARGS: readonly string[] = [HIDDEN_LAUNCH_ARG];
 
 /** Mirrors the `openAtLogin` setting into the OS login items. Failures are logged, never thrown. */
 export class OpenAtLogin {
+  /** The write in progress: the next one waits, so quick toggles end on the last choice. */
+  private last: Promise<void> = Promise.resolve();
+
   constructor(private readonly deps: OpenAtLoginDeps) {}
 
   /** The user changed the setting: write it now. */
-  apply(enabled: boolean): void {
-    this.run(enabled, () => {
-      this.deps.port.set(enabled, LOGIN_ARGS);
+  apply(enabled: boolean): Promise<void> {
+    return this.run(enabled, async () => {
+      await this.deps.port.set(enabled, LOGIN_ARGS);
       this.deps.logger.info('open at login changed', { enabled });
     });
   }
 
   /** Start up: the OS entry may have been removed or left behind; write only when it differs. */
-  reconcile(enabled: boolean): void {
-    this.run(enabled, () => {
-      if (this.deps.port.isEnabled(LOGIN_ARGS) === enabled) return;
-      this.deps.port.set(enabled, LOGIN_ARGS);
+  reconcile(enabled: boolean): Promise<void> {
+    return this.run(enabled, async () => {
+      if ((await this.deps.port.isEnabled(LOGIN_ARGS)) === enabled) return;
+      await this.deps.port.set(enabled, LOGIN_ARGS);
       this.deps.logger.info('open at login restored', { enabled });
     });
   }
 
-  private run(enabled: boolean, write: () => void): void {
+  private run(enabled: boolean, write: () => Promise<void>): Promise<void> {
+    this.last = this.last.then(() => this.write(enabled, write));
+    return this.last;
+  }
+
+  private async write(enabled: boolean, write: () => Promise<void>): Promise<void> {
     if (!this.deps.packaged) {
       this.deps.logger.info('open at login skipped: not a packaged build', { enabled });
       return;
     }
     try {
-      write();
+      await write();
     } catch (error) {
       this.deps.logger.warn('open at login could not be written', {
         enabled,

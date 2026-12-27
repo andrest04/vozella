@@ -29,54 +29,65 @@ class FakeLoginItems implements LoginItemPort {
 }
 
 describe('open at login', () => {
-  it('a toggle registers the app with the hidden flag, and unregisters it', () => {
+  it('a toggle registers the app with the hidden flag, and unregisters it', async () => {
     const port = new FakeLoginItems();
     const login = new OpenAtLogin({ port, packaged: true, logger: logger() });
-    login.apply(true);
-    login.apply(false);
+    await login.apply(true);
+    await login.apply(false);
     expect(port.writes).toEqual([
       { enabled: true, args: [HIDDEN_LAUNCH_ARG] },
       { enabled: false, args: [HIDDEN_LAUNCH_ARG] },
     ]);
   });
 
-  it('at start up writes only when Windows disagrees with the setting', () => {
+  it('at start up writes only when Windows disagrees with the setting', async () => {
     const port = new FakeLoginItems(true);
     const login = new OpenAtLogin({ port, packaged: true, logger: logger() });
-    login.reconcile(true);
+    await login.reconcile(true);
     expect(port.writes).toEqual([]);
-    login.reconcile(false);
+    await login.reconcile(false);
     expect(port.writes).toEqual([{ enabled: false, args: [HIDDEN_LAUNCH_ARG] }]);
-    login.reconcile(true);
+    await login.reconcile(true);
     expect(port.writes.at(-1)).toEqual({ enabled: true, args: [HIDDEN_LAUNCH_ARG] });
   });
 
-  it('a development build touches nothing (it would register electron.exe) and says so', () => {
+  it('a development build touches nothing (it would register electron.exe) and says so', async () => {
     const port = new FakeLoginItems();
     const log = logger();
     const login = new OpenAtLogin({ port, packaged: false, logger: log });
-    login.apply(true);
-    login.reconcile(true);
+    await login.apply(true);
+    await login.reconcile(true);
     expect(port.writes).toEqual([]);
     expect(log.info).toHaveBeenCalledWith('open at login skipped: not a packaged build', {
       enabled: true,
     });
   });
 
-  it('a failure of the OS call is logged, never thrown', () => {
+  it('a failure of the OS call is logged, never thrown', async () => {
     const log = logger();
     const login = new OpenAtLogin({
       port: new FakeLoginItems(false, true),
       packaged: true,
       logger: log,
     });
-    expect(() => {
-      login.apply(true);
-    }).not.toThrow();
-    expect(() => {
-      login.reconcile(true);
-    }).not.toThrow();
+    await expect(login.apply(true)).resolves.toBeUndefined();
+    await expect(login.reconcile(true)).resolves.toBeUndefined();
     expect(log.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('quick toggles reach a slow OS in order, one at a time', async () => {
+    const log: string[] = [];
+    const port: LoginItemPort = {
+      isEnabled: () => Promise.resolve(false),
+      set: async (enabled) => {
+        log.push(`start ${String(enabled)}`);
+        await new Promise((resolve) => setTimeout(resolve, enabled ? 20 : 0));
+        log.push(`end ${String(enabled)}`);
+      },
+    };
+    const login = new OpenAtLogin({ port, packaged: true, logger: logger() });
+    await Promise.all([login.apply(true), login.apply(false)]);
+    expect(log).toEqual(['start true', 'end true', 'start false', 'end false']);
   });
 });
 

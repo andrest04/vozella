@@ -32,6 +32,8 @@ function storeOptions() {
     languages: ['en-US', 'es'],
     // Lists the app under the microphone privacy settings.
     capabilities: ['runFullTrust', 'microphone'],
+    // The startup task behind "Open Vozella when Windows starts".
+    customExtensionsPath: 'build/appx-extensions.xml',
     minVersion: '10.0.19041.0',
     maxVersionTested: '10.0.26100.0',
     // The tiles come from build/appx (scripts/make_icons.py --store-out).

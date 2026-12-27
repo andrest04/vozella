@@ -98,6 +98,15 @@ export interface NativeAddon {
   listTopLevelWindows(): Promise<{ processName: string; title: string }[]>;
   /** Puts the process in a Job Object that kills it when this process dies. Throws on failure. */
   assignToKillOnCloseJob(pid: number): void;
+  /** Whether the MSIX package's startup task is on. Rejects outside a package. */
+  startupTaskEnabled(taskId: string): Promise<boolean>;
+  /**
+   * Turns the startup task on or off and resolves to whether it is on now: Windows keeps it off
+   * when the user or a policy turned it off.
+   */
+  setStartupTask(taskId: string, enabled: boolean): Promise<boolean>;
+  /** Whether Windows started this process through a startup task. */
+  launchedByStartupTask(): boolean;
   /** The window that would receive typed keys, or null when none is in the foreground. */
   foregroundTarget(): NativeForegroundTarget | null;
   /** Types the text with one SendInput call. Throws only off Windows. */
@@ -136,6 +145,9 @@ export function loadNativeAddon(addonPath: string, load: (path: string) => unkno
     typeof addon.openAudioDecoder !== 'function' ||
     typeof addon.listTopLevelWindows !== 'function' ||
     typeof addon.assignToKillOnCloseJob !== 'function' ||
+    typeof addon.startupTaskEnabled !== 'function' ||
+    typeof addon.setStartupTask !== 'function' ||
+    typeof addon.launchedByStartupTask !== 'function' ||
     typeof addon.foregroundTarget !== 'function' ||
     typeof addon.typeText !== 'function' ||
     typeof addon.replaceText !== 'function' ||
