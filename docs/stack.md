@@ -71,7 +71,7 @@ The recording bars mark from `docs/brand` is the only ornament. If a screen look
 1. Tests first where a deterministic test exists: observe RED, then GREEN.
 2. All user text goes through i18n keys (`en`, `es`).
 3. Conventional commits by work unit, tests with behavior. No attribution lines in commit messages. No push.
-4. `pnpm check` (typecheck, lint, unit tests) must pass before each commit.
+4. Before each commit, run the tests for the touched files, the typecheck, and `bun fmt`/`bun lint` on the changed files. Run `pnpm check`, `pnpm build`, and the e2e suite once, when the feature is finished.
 
 ## Known unverified
 

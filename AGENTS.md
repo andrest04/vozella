@@ -13,24 +13,22 @@ The product is named **Vozella**: an Electron app in `apps/desktop`, `packages/*
 
 Follow `docs/stack.md` (stack, layout, dependency direction, data safety, design direction, working rules).
 
-## Hard gate: every change MUST go through skills
+## Load the matching skills before changing code
 
-This is not optional. **Do not write, edit, test, review, package, or ship Vozella code without first loading the matching `SKILL.md` files.** Ad-hoc implementation is a quality failure.
-
-A new feature, a bug fix, a unit test, an e2e test, a refactor, a review, or a packaging step that skipped its skills did not happen correctly. Redo it through the skills.
+Load the matching `SKILL.md` files before you write, edit, test, review, package, or ship Vozella code, including small changes: they hold the conventions this project expects.
 
 Before any implementation, test, or feature work:
 
 1. Read the skill index at `.atl/skill-registry.md` (Engram topic `skill-registry` if the file is missing).
 2. Load every matching skill in the routing table below — read the exact `SKILL.md` path. Do not summarize the skill.
-3. Follow that skill's procedure. If the skill cannot be loaded, **STOP** and tell the user.
+3. Follow that skill's procedure. If the skill cannot be loaded, **STOP** and tell the user. Where a skill recommends a different tool or library than `docs/stack.md`, `docs/stack.md` wins (for example electron-builder, not Electron Forge; the typed contract in `packages/contracts`, not `electron-trpc`).
 4. When delegating, inject those exact `SKILL.md` paths into the sub-agent prompt under `## Skills to load before work`. The sub-agent must read them **before** task-specific work.
 
 Project skills live in `.claude/skills/` and `.agents/skills/` (see `skills-lock.json`).
 
 ### Mandatory skill routing
 
-| Work | Skills that MUST be loaded |
+| Work | Skills to load |
 | --- | --- |
 | New UI, layout, visual polish | `frontend-design`, `impeccable`, `accessibility` |
 | Electron main/preload/IPC, security, windows | `electron-best-practices` |
@@ -45,7 +43,6 @@ Exact paths are in `.atl/skill-registry.md`. Example: `C:\Code\vozella\.claude\s
 
 ### Do not
 
-- Skip skills because the change "looks small".
 - Point dev or tests at the user's real data folders (`Documents\MeetingLive`, `Documents\Vozella`); every run sets `VOZELLA_DATA_ROOT` to a temp folder.
 
 ## Strings
@@ -76,7 +73,7 @@ apps/desktop/          Electron app
 packages/contracts/    zod schemas and channel definitions
 packages/core/         pure domain by feature, ports as interfaces; no electron, no fs
 packages/platform/     node adapters for the ports (fs, CLI, HTTP, llama, nemo) plus fakes
-native/vozella-native/ Rust addon: audio, calendar, dpapi, sessions, windows
+native/vozella-native/ Rust addon: audio, job, keyboard_hook, text_input, windows_scan
 ```
 
 Dependency direction: `apps/desktop` to `platform` to `core`; `contracts` is shared. `core` never imports Electron or Node I/O. Folders name features, never `utils` or `services`. Details in `docs/stack.md`.
