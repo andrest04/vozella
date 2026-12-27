@@ -9,9 +9,10 @@ import {
   type ProcessGuard,
 } from './process-guard';
 import { pidAlive, waitUntil } from './test-fixtures/orphan-harness';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 function sleeper() {
-  return spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+  return spawn(NODE_EXE, ['-e', 'setInterval(() => {}, 1000)'], {
     stdio: 'ignore',
     windowsHide: true,
   });

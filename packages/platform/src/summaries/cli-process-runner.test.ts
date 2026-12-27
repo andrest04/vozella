@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -11,6 +12,8 @@ import {
 } from '@vozella/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCmdWrapperArgs, NodeCliProcessRunner } from './cli-process-runner';
+import { NODE_TS_ARGS } from '../llama/test-fixtures/orphan-harness';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 import { installFakeCli, type FakeCliInstall } from './fake-cli-fixture';
 
 const windows = process.platform === 'win32';
@@ -145,12 +148,15 @@ describe('run (items 58, 65 to 69)', () => {
     expect((error as CliToolError).kind).toBe('NotSignedIn');
   });
 
-  it('a success that did not read all of its input is not a success', async () => {
-    const big = 'x'.repeat(8 * 1024 * 1024);
+  // Runs in Node, like the app: Bun reports a write to a pipe the child never read as delivered.
+  it('a success that did not read all of its input is not a success', () => {
+    const child = path.join(import.meta.dirname, 'test-fixtures', 'undelivered-input-child.ts');
     const [file, args] = exe('silent-ok');
-    await expect(runner.run(file, args, big, 20_000, never)).rejects.toThrow(
-      'exited before reading all of its input',
-    );
+    const outcome = execFileSync(NODE_EXE, [...NODE_TS_ARGS, child, fake.binDir, file, ...args], {
+      encoding: 'utf8',
+      windowsHide: true,
+    });
+    expect(outcome).toMatch(/^rejected: .*exited before reading all of its input/);
   });
 
   it('a large prompt and a large echo do not deadlock', async () => {
