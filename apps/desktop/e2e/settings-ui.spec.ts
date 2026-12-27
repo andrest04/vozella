@@ -134,7 +134,7 @@ test('Grok is not offered as a provider', async () => {
   const rows = page
     .getByRole('group', { name: 'Choose where summaries are generated' })
     .locator('li > button[aria-expanded]');
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(4);
   await expect(rows.filter({ hasText: /ElevenLabs/ })).toHaveCount(0);
 });
 

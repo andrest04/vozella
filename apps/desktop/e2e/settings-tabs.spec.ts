@@ -205,6 +205,10 @@ test.describe('Settings tabs', () => {
   test('the tab list stays at the top of a long tab, and a focused control clears it', async () => {
     await setMainContentSize(launched.app, 1120, 420);
     await openSettingsTab(page, 'summary');
+    // The closed rows are too short to scroll far; the API key setup makes the tab long.
+    const apiKey = page.getByRole('button', { name: 'Your API key', exact: true });
+    await apiKey.click();
+    await expect(apiKey).toHaveAttribute('aria-expanded', 'true');
     const list = page.getByRole('tablist', { name: COPY.en.list });
     const main = page.locator('main#content');
     const mainTop = (await main.boundingBox())?.y ?? Number.NaN;
