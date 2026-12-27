@@ -321,7 +321,7 @@ export function createFoldersToProjects(ops: FoldersToProjectsOps = realOps): St
      */
     async settle(context, entry) {
       const report = entry.report;
-      if (report === undefined || report.backupSha256 === null) return;
+      if (report?.backupSha256 == null) return;
       const path = sourcePathOf(context, report.source);
       if (path === null || !(await exists(path))) return;
       if (sha256(await ops.readFile(path)) !== report.backupSha256) {

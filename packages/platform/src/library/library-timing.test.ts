@@ -14,7 +14,7 @@ import { MarkdownMeetingRepository } from './markdown-meeting-repository';
  * Measures the Library's slow paths against real files at the size the redesign has to carry. It
  * writes thousands of files, so it runs only when asked:
  *
- *   VOZELLA_LIBRARY_TIMING=1 pnpm --filter @vozella/platform exec vitest run src/library/library-timing --silent=false
+ *   VOZELLA_LIBRARY_TIMING=1 pnpm exec bun test --isolate --timeout=60000 library-timing
  *
  * The numbers go to the console; budgets are checked by the people reading them, because a shared
  * machine would make a hard limit here flaky. The files were just written, so the operating system

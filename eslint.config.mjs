@@ -54,6 +54,16 @@ export default tseslint.config(
     rules: { ...tseslint.configs.disableTypeChecked.rules, 'no-console': 'off' },
   },
   {
+    files: ['**/*.test.{ts,tsx}'],
+    rules: {
+      // vi.mock() is typed as a promise for async factories, and the runner hoists and awaits it.
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        { allowForKnownSafeCalls: [{ from: 'package', name: 'mock', package: 'bun-types' }] },
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/e2e/**/*.ts'],
     rules: {
       '@typescript-eslint/no-non-null-assertion': 'off',

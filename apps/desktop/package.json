@@ -14,8 +14,7 @@
     "test:e2e:packaged": "node scripts/with-env.mjs VOZELLA_E2E_EXECUTABLE=release-e2e/win-unpacked/Vozella.exe -- playwright test",
     "package:e2e": "node scripts/with-env.mjs VOZELLA_PACKAGE_VARIANT=e2e -- electron-builder --config electron-builder.config.mjs --win dir --publish never",
     "package:smoke": "node scripts/smoke-packaged.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.e2e.json",
-    "test": "vitest run",
+    "typecheck": "bun check",
     "test:e2e": "playwright test"
   },
   "dependencies": {
@@ -53,13 +52,13 @@
     "@vozella/native": "workspace:*",
     "@vozella/platform": "workspace:*",
     "axe-core": "4.14.0",
+    "bun-types": "1.5.0",
     "electron": "45.2.1",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "jsdom": "30.1.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "vite": "8.3.5",
-    "vitest": "5.1.0"
+    "vite": "8.3.5"
   }
 }

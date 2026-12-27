@@ -4,7 +4,7 @@
  * addon, and checks the files and events the module produces. It touches no account, no
  * network and no user data.
  *
- *   VOZELLA_REAL_AUDIO=1 pnpm --filter @vozella/platform exec vitest run real-device
+ *   VOZELLA_REAL_AUDIO=1 pnpm exec bun test --isolate --timeout=60000 real-device
  *
  * Needs `pnpm build:native` first and a Windows machine with a default speaker.
  */

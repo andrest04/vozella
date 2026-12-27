@@ -15,16 +15,16 @@
     "package": "pnpm build && pnpm --filter @vozella/desktop package",
     "test:e2e": "pnpm build && pnpm --filter @vozella/desktop test:e2e",
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
-    "lint": "eslint . && prettier --check \"apps/**/*.{ts,tsx,mjs,json,html}\" \"packages/**/*.{ts,json}\" \"native/**/*.{json,mjs}\" \"*.{json,mjs}\" && pnpm --filter @vozella/native lint",
-    "test": "node --test \"scripts/*.test.mjs\" && pnpm -r run test",
-    "format": "prettier --write \"apps/**/*.{ts,tsx,mjs,json,html}\" \"packages/**/*.{ts,json}\" \"native/**/*.{json,mjs}\" \"*.{json,mjs}\"",
+    "lint": "bun lint --no-script && pnpm fmt --check && pnpm --filter @vozella/native lint",
+    "test": "bun test --parallel=4 --timeout=60000 && pnpm --filter @vozella/native test",
+    "fmt": "bun fmt --no-script \"apps/**/*.{ts,tsx,mjs,json,html}\" \"packages/**/*.{ts,json}\" \"native/**/*.{json,mjs}\" \"*.{json,mjs}\"",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "eslint": "10.14.0",
+    "bun": "1.5.0",
+    "bun-types": "1.5.0",
     "globals": "17.14.0",
-    "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.1"
   }

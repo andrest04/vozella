@@ -1,0 +1,6 @@
+[test]
+# Loads the DOM matchers and unmounts React trees between tests. Renderer specs opt in to a DOM with
+# a `// @vitest-environment jsdom` comment.
+preload = ["./apps/desktop/src/renderer/test-setup.ts"]
+# Playwright specs (`pnpm test:e2e`), and folders that hold no unit tests of the app.
+pathIgnorePatterns = ["apps/desktop/e2e/**", ".claude/**", ".agents/**", "video/**", "video-launch/**", "website/**"]

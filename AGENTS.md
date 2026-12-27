@@ -35,7 +35,7 @@ Project skills live in `.claude/skills/` and `.agents/skills/` (see `skills-lock
 | New UI, layout, visual polish | `frontend-design`, `impeccable`, `accessibility` |
 | Electron main/preload/IPC, security, windows | `electron-best-practices` |
 | Installer, signing, auto-update, release | `electron-builder` |
-| Unit tests (Vitest) | `vitest` |
+| Unit tests (`bun test`, Vitest API) | `vitest` |
 | End-to-end tests (Playwright `_electron`) | `playwright-best-practices` |
 | Rust addon (`native/vozella-native`) | `rust-best-practices` |
 | Architecture, refactors | `design-patterns` |
@@ -58,7 +58,9 @@ Prerequisites: Windows x64, Node.js 24+, pnpm (pinned by `packageManager`), Rust
 
 - Install: `pnpm install`
 - Run in development: `pnpm dev`
-- Typecheck, lint, and unit tests: `pnpm check` (or `pnpm typecheck`, `pnpm lint`, `pnpm test` on their own)
+- Typecheck, lint, and unit tests: `pnpm check` (or `pnpm typecheck`, `pnpm lint`, `pnpm test` on their own). They run Bun's `bun check`, `bun lint`, `bun fmt --check`, and `bun test`; Bun is a dev dependency, so nothing has to be installed globally.
+- Format: `pnpm fmt`
+- A single unit test file, from the root: `pnpm exec bun test --isolate <path>` (`--isolate` or `--parallel` is required: files share globals without it)
 - Build: `pnpm build` (native addon, then the app)
 - End-to-end tests: `pnpm test:e2e` (builds first). A single spec, from `apps/desktop`: `npx playwright test e2e/<name>.spec.ts`
 - Installer: `pnpm package` (unsigned NSIS in `apps/desktop/release/`)
@@ -81,5 +83,5 @@ Dependency direction: `apps/desktop` to `platform` to `core`; `contracts` is sha
 
 ## Testing
 
-- **Unit tests** — Vitest in every package (`pnpm test`). Providers and OS capabilities use the fakes in `packages/platform`; no real accounts or model downloads.
+- **Unit tests** — `bun test` over every package from the root (`pnpm test`, options in `bunfig.toml`). Specs import from `vitest`, a module built into Bun. The app runs on Node, so child processes in tests start with `NODE_EXE`, not `process.execPath`. Providers and OS capabilities use the fakes in `packages/platform`; no real accounts or model downloads.
 - **End-to-end** — Playwright `_electron` against the built app with the fake-native build flag (`apps/desktop/e2e`).
