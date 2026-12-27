@@ -155,6 +155,8 @@ describe('run (items 58, 65 to 69)', () => {
     const outcome = execFileSync(NODE_EXE, [...NODE_TS_ARGS, child, fake.binDir, file, ...args], {
       encoding: 'utf8',
       windowsHide: true,
+      // The test blocks here, so the runner's own limit cannot be the only one.
+      timeout: 30_000,
     });
     expect(outcome).toMatch(/^rejected: .*exited before reading all of its input/);
   });

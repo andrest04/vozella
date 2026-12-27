@@ -57,7 +57,7 @@ Prerequisites: Windows x64, Node.js 24+, pnpm (pinned by `packageManager`), Rust
 - Run in development: `pnpm dev`
 - Typecheck, lint, and unit tests: `pnpm check` (or `pnpm typecheck`, `pnpm lint`, `pnpm test` on their own). They run Bun's `bun check`, `bun lint`, `bun fmt --check`, and `bun test`; Bun is a dev dependency, so nothing has to be installed globally.
 - Format: `pnpm fmt`
-- A single unit test file, from the root: `pnpm exec bun test --isolate <path>` (`--isolate` or `--parallel` is required: files share globals without it)
+- A single unit test file, from the root: `pnpm exec bun test --isolate --timeout=60000 <path>` (`--isolate` or `--parallel` is required: files share globals without it)
 - Build: `pnpm build` (native addon, then the app)
 - End-to-end tests: `pnpm test:e2e` (builds first). A single spec, from `apps/desktop`: `npx playwright test e2e/<name>.spec.ts`
 - Installer: `pnpm package` (unsigned NSIS in `apps/desktop/release/`)
