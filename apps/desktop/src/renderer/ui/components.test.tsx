@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Mic } from 'lucide-react';
 import { useState } from 'react';
@@ -147,7 +147,9 @@ describe('Menu', () => {
     await userEvent.keyboard('{Enter}');
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     // Opening with the keyboard lands on the first entry; the separator is skipped.
-    expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus();
+    });
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveFocus();
     await userEvent.keyboard('{ArrowUp}');

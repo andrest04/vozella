@@ -188,7 +188,9 @@ describe('New project popover', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'New project' })).not.toBeInTheDocument();
     });
-    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
   });
 
   it('says a name is needed, in words, without calling main', async () => {

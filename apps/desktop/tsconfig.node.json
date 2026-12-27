@@ -1,11 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
-  "include": [
-    "electron.vite.config.ts",
-    "vitest.config.mts",
-    "src/main",
-    "src/preload",
-    "src/workers"
-  ]
+  "compilerOptions": { "types": ["node", "bun-types/vitest"] },
+  "include": ["electron.vite.config.ts", "src/main", "src/preload", "src/workers"]
 }

@@ -10,6 +10,8 @@ packages:
 allowBuilds:
   electron: true
   esbuild: true
+  # bun: puts the platform binary in place; runs the unit tests, type check, lint and format.
+  bun: true
   # koffi ships prebuilt binaries for win32-x64; its install script is not needed.
   koffi: false
   # electron-winstaller only serves the Squirrel target; we build NSIS.
@@ -18,6 +20,3 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@napi-rs/cli@3.10.10'
   - '@vitejs/plugin-react@6.2.1'
-  - '@vitest/mocker@5.1.0'
-  - '@vitest/spy@5.1.0'
-  - vitest@5.1.0

@@ -10,6 +10,7 @@ import {
   waitUntil,
   type OrphanChild,
 } from './test-fixtures/orphan-harness';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 /**
  * The no-orphan proof against the fake server: a child Node process owns the sidecar and is
@@ -45,7 +46,7 @@ function hardKillTree(pid: number): void {
 
 async function launch(useJob: boolean): Promise<OrphanChild> {
   const orphan = await startOrphanChild({
-    exe: process.execPath,
+    exe: NODE_EXE,
     modelPath: 'fake.gguf',
     gpuLayers: 0,
     argsPrefix: [FAKE_SERVER],

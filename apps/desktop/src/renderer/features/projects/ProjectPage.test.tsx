@@ -531,10 +531,13 @@ describe('delete', () => {
     const { user } = await mount();
     await menu(user, 'Delete');
     const dialog = await screen.findByRole('dialog', { name: 'Delete project?' });
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    // A tab past the last button lands on a focus guard, which sends the focus back on the next frame.
+    for (let press = 0; press < 3; press += 1) {
+      await user.tab();
+      await waitFor(() => {
+        expect(within(dialog).getAllByRole('button')).toContain(document.activeElement);
+      });
+    }
   });
 
   it('deletes and goes back to the grid', async () => {

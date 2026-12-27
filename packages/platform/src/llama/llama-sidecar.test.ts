@@ -5,6 +5,7 @@ import { FakeProcessJob } from '../fakes/fake-process-job';
 import { LlamaSidecar, LlamaSidecarError, type LlamaStartOptions } from './llama-sidecar';
 import { JobProcessGuard, type ProcessGuard } from './process-guard';
 import { FAKE_SERVER, pidAlive, waitUntil } from './test-fixtures/orphan-harness';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 const noGuard: ProcessGuard = {
   protect: () => ({ mechanism: 'job', release: () => undefined }),
@@ -18,7 +19,7 @@ interface Info {
 
 function startOptions(extra: Partial<LlamaStartOptions> = {}): LlamaStartOptions {
   return {
-    exe: process.execPath,
+    exe: NODE_EXE,
     modelPath: 'C:/models/fake.gguf',
     argsPrefix: [FAKE_SERVER],
     healthTimeoutMs: 15_000,
@@ -99,9 +100,7 @@ describe('LlamaSidecar start', () => {
     expect(argAfter(info.argv, '-c')).toBe('2048');
     expect(info.argv).toContain('--no-webui');
     expect(argAfter(info.argv, '-ngl')).toBe('999');
-    expect(nodePath.resolve(info.cwd).toLowerCase()).toBe(
-      nodePath.dirname(process.execPath).toLowerCase(),
-    );
+    expect(nodePath.resolve(info.cwd).toLowerCase()).toBe(nodePath.dirname(NODE_EXE).toLowerCase());
     const key = argAfter(info.argv, '--api-key');
     expect(key).toMatch(/^[0-9a-f]{48}$/);
     expect(argAfter((await infoOf(second)).argv, '--api-key')).not.toBe(key);

@@ -791,7 +791,7 @@ describe('Settings page', () => {
   });
 
   it('keeps the reveal at 150 ms and turns motion off for reduced motion (8.5)', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/renderer/styles/index.css'), 'utf8');
+    const css = readFileSync(resolve(import.meta.dirname, '../../styles/index.css'), 'utf8');
     expect(css).toMatch(/--animate-fade-in:\s*fade-in 150ms/);
     expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*animation-duration: 0\.01ms/);
   });

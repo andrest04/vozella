@@ -1111,6 +1111,10 @@ describe('the keyboard', () => {
     focusRow(/First/);
     await user.keyboard('{F2}');
     const dialog = await screen.findByRole('dialog', { name: 'Rename meeting' });
+    // The dialog moves the focus a frame after it opens; before that a space can close it.
+    await waitFor(() => {
+      expect(within(dialog).getByRole('textbox')).toHaveFocus();
+    });
     await user.keyboard(' {Delete}');
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('textbox')).toBeInTheDocument();
@@ -1225,7 +1229,9 @@ describe('Move to project', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Move to project' })).not.toBeInTheDocument();
     });
-    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
     await user.click(trigger);
     await user.type(
       await screen.findByRole('combobox', { name: 'Search projects' }),

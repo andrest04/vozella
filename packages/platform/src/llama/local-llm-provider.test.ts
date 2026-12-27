@@ -13,6 +13,7 @@ import { LocalLlmHost, type LocalLlmRuntime } from './local-llm-host';
 import { LOCAL_SEED, LocalLlmSummaryProvider } from './local-llm-provider';
 import type { ProcessGuard } from './process-guard';
 import { FAKE_SERVER, pidAlive, waitUntil } from './test-fixtures/orphan-harness';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 const noGuard: ProcessGuard = {
   protect: () => ({ mechanism: 'job', release: () => undefined }),
@@ -46,7 +47,7 @@ function setup(
 ): Setup {
   const created: LlamaSidecar[] = [];
   const runtime: LocalLlmRuntime = {
-    exe: process.execPath,
+    exe: NODE_EXE,
     gpuOffload: false,
     argsPrefix: [FAKE_SERVER],
     extraArgs,

@@ -19,6 +19,7 @@ import { OpenAiChatProvider } from '../api-providers/openai-chat-provider';
 import { FakeApiKeyStore } from '../fakes/fake-api-key-store';
 import { JsonSettingsStore } from '../library/json-settings-store';
 import { SummaryRuntime } from './summary-runtime';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 const ONE_B = SUMMARY_MODELS[0]!;
 const noGuard: ProcessGuard = {
@@ -81,7 +82,7 @@ function build(onPath: readonly string[] = ['claude', 'codex'], apiKeys?: FakeAp
     },
     resolveRuntime: () =>
       Promise.resolve({
-        exe: process.execPath,
+        exe: NODE_EXE,
         gpuOffload: false,
         argsPrefix: [FAKE_SERVER],
         extraArgs: ['--fake-reply-tokens', '6'],
@@ -303,9 +304,9 @@ describe('backend choice and an incomplete GPU read', () => {
     const ensured = { count: 0 };
     runtime.runtimeManager.ensure = () => {
       ensured.count += 1;
-      return Promise.resolve(process.execPath);
+      return Promise.resolve(NODE_EXE);
     };
-    runtime.runtimeManager.binDirectory = () => path.dirname(process.execPath);
+    runtime.runtimeManager.binDirectory = () => path.dirname(NODE_EXE);
     const pick = () =>
       (runtime as unknown as { pickRuntime(c: typeof never): Promise<unknown> }).pickRuntime(never);
     return { pick, ensured };

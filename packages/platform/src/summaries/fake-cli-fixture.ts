@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 /**
  * A tiny fake CLI for runner tests. Never a real claude or codex. The behavior is picked by the
@@ -80,12 +81,12 @@ export function installFakeCli(): FakeCliInstall {
     // The .cmd shim, like npm installs for claude and codex. The script is the first argument.
     fs.writeFileSync(
       path.join(binDir, 'fakecmd.cmd'),
-      `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`,
+      `@echo off\r\n"${NODE_EXE}" "${script}" %*\r\n`,
     );
     // A plain .exe: a copy of node itself, so no shim is involved.
-    fs.copyFileSync(process.execPath, path.join(binDir, 'fakeexe.exe'));
+    fs.copyFileSync(NODE_EXE, path.join(binDir, 'fakeexe.exe'));
   } else {
-    fs.symlinkSync(process.execPath, path.join(binDir, 'fakeexe'));
+    fs.symlinkSync(NODE_EXE, path.join(binDir, 'fakeexe'));
   }
   return { binDir, script, cleanup: () => fs.rmSync(root, { recursive: true, force: true }) };
 }

@@ -21,7 +21,8 @@ Binding brief for everyone working in `apps/desktop`, `packages/*`, and `native/
 | Credentials | `safeStorage` for new secrets. No other secret store is read | API keys (BYOK) live in `api-keys.bin` through the `ApiKeyStore` port, main process only |
 | Search | No database. Markdown files stay the source of truth; filter in memory | Add SQLite only if a measured need appears |
 | CLI tools | `spawn` with `shell:false`, argv array, prompt on stdin, explicit `.cmd` shim handling (CVE-2024-27980) | |
-| Tests | Vitest 5; Playwright `_electron` for e2e with a fake-native build flag; contract tests run against both fake and real adapters | |
+| Checks | Bun 1.5, pinned as a dev dependency: `bun check`, `bun lint` (reads `eslint.config.mjs`), `bun fmt` (reads `.prettierrc.json`) | One fast tool; the app itself still runs on Electron's Node |
+| Tests | `bun test` with the Vitest API; Playwright `_electron` for e2e with a fake-native build flag; contract tests run against both fake and real adapters | |
 
 Rust exists only where the OS forces it. Nothing else is written in Rust for speed alone: inference is already native.
 

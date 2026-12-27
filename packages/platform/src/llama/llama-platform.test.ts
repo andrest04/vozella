@@ -10,6 +10,7 @@ import { bsdtarPath } from '../transcription/zip-extractor';
 import { selectWorkingBackend, llamaVersionSelfTest } from './backend-choice';
 import { LLAMA_RUNTIMES, LLAMA_TAG, type LlamaRuntimePin } from './llama-runtime-catalog';
 import { LlamaRuntimeManager } from './llama-runtime-manager';
+import { NODE_EXE } from '../test-fixtures/node-exe';
 
 let dir = '';
 const servers: (() => Promise<void>)[] = [];
@@ -434,6 +435,6 @@ describe('llamaVersionSelfTest', () => {
   });
 
   it.runIf(process.platform === 'win32')('is true for a program that exits 0', async () => {
-    expect(await llamaVersionSelfTest(process.execPath, dir)).toBe(true);
+    expect(await llamaVersionSelfTest(NODE_EXE, dir)).toBe(true);
   });
 });

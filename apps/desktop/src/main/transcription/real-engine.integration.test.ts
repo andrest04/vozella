@@ -4,7 +4,7 @@
  * transcribes a Spanish WAV made by the Windows speech synthesizer (SAPI). No account, no user
  * data, no network except the optional Sortformer download from the public model host.
  *
- *   VOZELLA_REAL_ASR=1 pnpm --filter @vozella/desktop exec vitest run real-engine
+ *   VOZELLA_REAL_ASR=1 pnpm exec bun test --isolate --timeout=60000 real-engine
  *
  * Files come from `VOZELLA_ASR_DL` (default C:\Code\vozella-spikes\asr\dl): `models\nemotron.q8_0.gguf`,
  * `rt-cpu`, `rt-cuda`. Set `VOZELLA_REAL_ASR_NET=1` to also download the Sortformer model and try
