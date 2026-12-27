@@ -70,6 +70,10 @@ function install(initial: Partial<WorkspaceStateDto> = {}, recording = { isPause
     calls,
     titles,
     emit: async (name: string, payload: unknown) => {
+      // An event sent before its listener is there is lost, and effects subscribe after the paint.
+      await waitFor(() => {
+        expect(listeners.get(name)?.size ?? 0).toBeGreaterThan(0);
+      });
       await act(async () => {
         listeners.get(name)?.forEach((listener) => {
           listener(payload);

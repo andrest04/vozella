@@ -182,13 +182,14 @@ describe('Notepad', () => {
     await focusEnd(user);
     await user.keyboard('## Plan{Enter}- one{Enter}two{Enter}{Enter}[[ ] ');
     await user.keyboard('task');
+    // A slow keystroke lets the debounce save half the text first, so wait for the whole of it.
     await vi.waitFor(() => {
-      expect(onChange).toHaveBeenCalled();
+      const last = onChange.mock.calls.at(-1)?.[0] as string;
+      expect(last).toContain('## Plan');
+      expect(last).toContain('- one');
+      expect(last).toContain('- two');
+      expect(last).toContain('task');
     });
-    const last = onChange.mock.calls.at(-1)?.[0] as string;
-    expect(last).toContain('## Plan');
-    expect(last).toContain('- one');
-    expect(last).toContain('- two');
   });
 
   it('has no motion of its own under reduced motion, and a forced-colors edge', () => {
