@@ -412,10 +412,10 @@
 
   <div class="wrap timeline" id="timeline">
     <section class="moment">
-      <div class="stamp">−01:00</div>
+      <div class="stamp">−00:05</div>
       <div>
-        <h2 data-i18n="calendar.title">It sees the meeting coming.</h2>
-        <p class="copy" data-i18n="calendar.copy">Vozella reads your Windows calendar and reminds you a minute before any meeting with two or more people. Join a Zoom, Teams or Meet call out of nowhere and it notices that too.</p>
+        <h2 data-i18n="detect.title">It notices the call.</h2>
+        <p class="copy" data-i18n="detect.copy">Join a Zoom, Teams or Meet call and Vozella offers to take notes. One click starts the recording, so you don't have to remember it.</p>
       </div>
       <div class="card">
         <div class="toast">
@@ -477,10 +477,10 @@
       <div class="stamp" data-i18n="recall.stamp">Next week</div>
       <div>
         <h2 data-i18n="recall.title">Ask what you already decided.</h2>
-        <p class="copy" data-i18n="recall.copy">Chat with one meeting, a folder or everything you have recorded. Answers link back to the meetings they came from.</p>
+        <p class="copy" data-i18n="recall.copy">Chat with one meeting, a project or everything you have recorded. Answers link back to the meetings they came from.</p>
       </div>
       <div class="card">
-        <div class="scopes"><span data-i18n="app.scopeMeeting">Meeting</span><span data-i18n="app.scopeFolder">Folder</span><span class="on" data-i18n="app.scopeAll">All meetings</span></div>
+        <div class="scopes"><span data-i18n="app.scopeMeeting">Meeting</span><span data-i18n="app.scopeProject">Project</span><span class="on" data-i18n="app.scopeAll">All meetings</span></div>
         <p class="q" data-i18n="recall.question">Why did we hold the monthly price?</p>
         <p class="a"><span data-i18n="recall.answer">Support tickets rose after the last change, so the team waited until after the launch on the 18th. See</span> <u data-i18n="sample.title">Pricing review</u>.</p>
       </div>
@@ -517,14 +517,14 @@ The team kept annual pricing as is and held the monthly change until after the l
     <div class="engine-grid">
       <div>
         <h2 id="engines-title" data-i18n="engines.title">You choose who reads the transcript.</h2>
-        <p class="copy" data-i18n="engines.copy">Transcription always runs on your PC. For summaries and chat, pick the engine you trust. Pick a cloud one and the transcript goes to that provider.</p>
+        <p class="copy" data-i18n="engines.copy">Transcription runs on your PC. If you choose ElevenLabs with your own key instead, the audio goes to ElevenLabs. For summaries and chat, pick the engine you trust. Pick a cloud one and the transcript goes to that provider.</p>
       </div>
       <div>
         <table aria-labelledby="engines-title">
-          <tr><th scope="row" data-i18n="engines.transcription">Transcription</th><td data-i18n="engines.transcriptionBody">NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB).</td></tr>
+          <tr><th scope="row" data-i18n="engines.transcription">Transcription</th><td data-i18n="engines.transcriptionBody">NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB). Or ElevenLabs, with your own key.</td></tr>
           <tr><th scope="row">Local</th><td data-i18n="engines.localBody">Works with no account, no server and no cost.</td></tr>
           <tr><th scope="row">Claude Code, Codex</th><td data-i18n="engines.cliBody">Your own installed and signed-in command line tool.</td></tr>
-          <tr><th scope="row" data-i18n="engines.apiKey">API key</th><td data-i18n="engines.apiKeyBody">OpenAI, Anthropic, Gemini or any OpenAI-compatible server, with your own key.</td></tr>
+          <tr><th scope="row" data-i18n="engines.apiKey">API key</th><td data-i18n="engines.apiKeyBody">OpenAI, Anthropic, Gemini, Groq or any OpenAI-compatible server, with your own key.</td></tr>
         </table>
         <p class="langs" data-i18n="engines.langs">Transcribes English, Spanish, Portuguese, French, German, Italian, Dutch, Japanese and Chinese, or detects the language for you. The app and its summaries are in English and Spanish.</p>
       </div>
@@ -591,7 +591,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "app.seqSummary": "Summary",
         "app.seqActionItems": "Action items",
         "app.scopeMeeting": "Meeting",
-        "app.scopeFolder": "Folder",
+        "app.scopeProject": "Project",
         "app.scopeAll": "All meetings",
         "sample.title": "Pricing review",
         "sample.speaker1": "Speaker 1",
@@ -606,8 +606,8 @@ The team kept annual pricing as is and held the monthly change until after the l
         "sample.item1": "Tell sales today to keep quoting the current monthly price.",
         "sample.item2": "Send last quarter's ticket numbers before Friday.",
         "sample.item3": "Review the pricing numbers after the launch on the 18th.",
-        "calendar.title": "It sees the meeting coming.",
-        "calendar.copy": "Vozella reads your Windows calendar and reminds you a minute before any meeting with two or more people. Join a Zoom, Teams or Meet call out of nowhere and it notices that too.",
+        "detect.title": "It notices the call.",
+        "detect.copy": "Join a Zoom, Teams or Meet call and Vozella offers to take notes. One click starts the recording, so you don't have to remember it.",
         "capture.title": "Nothing joins the call.",
         "capture.copy": "No bot, no invite, nobody asking who that extra guest is. Vozella records on your PC, from your microphone and either all system audio or the one app you pick.",
         "capture.selected": "Selected",
@@ -623,7 +623,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "writes.actionItems": "Listed under the summary, ready to check off.",
         "recall.stamp": "Next week",
         "recall.title": "Ask what you already decided.",
-        "recall.copy": "Chat with one meeting, a folder or everything you have recorded. Answers link back to the meetings they came from.",
+        "recall.copy": "Chat with one meeting, a project or everything you have recorded. Answers link back to the meetings they came from.",
         "recall.question": "Why did we hold the monthly price?",
         "recall.answer": "Support tickets rose after the last change, so the team waited until after the launch on the 18th. See",
         "files.title": "Your meetings are files.",
@@ -631,13 +631,13 @@ The team kept annual pricing as is and held the monthly change until after the l
         "files.label": "A meeting saved as a Markdown file",
         "files.sample": "---\ntitle: Pricing review\n---\n\n## Summary\nThe team kept annual pricing as is and held the monthly change until after the launch.\n\n## Action Items\n- [ ] Tell sales today\n- [ ] Send last quarter's ticket numbers",
         "engines.title": "You choose who reads the transcript.",
-        "engines.copy": "Transcription always runs on your PC. For summaries and chat, pick the engine you trust. Pick a cloud one and the transcript goes to that provider.",
+        "engines.copy": "Transcription runs on your PC. If you choose ElevenLabs with your own key instead, the audio goes to ElevenLabs. For summaries and chat, pick the engine you trust. Pick a cloud one and the transcript goes to that provider.",
         "engines.transcription": "Transcription",
-        "engines.transcriptionBody": "NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB).",
+        "engines.transcriptionBody": "NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB). Or ElevenLabs, with your own key.",
         "engines.localBody": "Works with no account, no server and no cost.",
         "engines.cliBody": "Your own installed and signed-in command line tool.",
         "engines.apiKey": "API key",
-        "engines.apiKeyBody": "OpenAI, Anthropic, Gemini or any OpenAI-compatible server, with your own key.",
+        "engines.apiKeyBody": "OpenAI, Anthropic, Gemini, Groq or any OpenAI-compatible server, with your own key.",
         "engines.langs": "Transcribes English, Spanish, Portuguese, French, German, Italian, Dutch, Japanese and Chinese, or detects the language for you. The app and its summaries are in English and Spanish.",
         "close.title": "Download Vozella for Windows.",
         "close.cta": "Download for Windows",
@@ -687,7 +687,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "app.seqSummary": "Resumen",
         "app.seqActionItems": "Elementos de acción",
         "app.scopeMeeting": "Reunión",
-        "app.scopeFolder": "Carpeta",
+        "app.scopeProject": "Proyecto",
         "app.scopeAll": "Todas las reuniones",
         "sample.title": "Revisión de precios",
         "sample.speaker1": "Hablante 1",
@@ -702,8 +702,8 @@ The team kept annual pricing as is and held the monthly change until after the l
         "sample.item1": "Decirle hoy a ventas que siga cotizando el precio mensual actual.",
         "sample.item2": "Enviar las cifras de tickets del último trimestre antes del viernes.",
         "sample.item3": "Revisar las cifras de precios después del lanzamiento del 18.",
-        "calendar.title": "Sabe cuándo empieza la reunión.",
-        "calendar.copy": "Vozella lee tu calendario de Windows y te avisa un minuto antes de cualquier reunión con dos o más personas. Si te unes de improviso a una llamada de Zoom, Teams o Meet, también se da cuenta.",
+        "detect.title": "Se da cuenta de la llamada.",
+        "detect.copy": "Únete a una llamada de Zoom, Teams o Meet y Vozella te ofrece tomar notas. Un clic inicia la grabación, así no tienes que acordarte.",
         "capture.title": "Nada se une a la llamada.",
         "capture.copy": "Sin bot, sin invitación y sin nadie preguntando quién es ese invitado de más. Vozella graba en tu PC, desde tu micrófono y desde todo el audio del sistema o la única aplicación que elijas.",
         "capture.selected": "Seleccionado",
@@ -719,7 +719,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "writes.actionItems": "Aparecen bajo el resumen, listos para marcar.",
         "recall.stamp": "Próxima semana",
         "recall.title": "Pregunta lo que ya decidiste.",
-        "recall.copy": "Chatea con una reunión, una carpeta o todo lo que has grabado. Las respuestas enlazan a las reuniones de donde salieron.",
+        "recall.copy": "Chatea con una reunión, un proyecto o todo lo que has grabado. Las respuestas enlazan a las reuniones de donde salieron.",
         "recall.question": "¿Por qué no cambiamos el precio mensual?",
         "recall.answer": "Los tickets de soporte subieron tras el último cambio, así que el equipo esperó hasta después del lanzamiento del 18. Consulta",
         "files.title": "Tus reuniones son archivos.",
@@ -727,13 +727,13 @@ The team kept annual pricing as is and held the monthly change until after the l
         "files.label": "Una reunión guardada como archivo Markdown",
         "files.sample": "---\ntitle: Revisión de precios\n---\n\n## Summary\nEl equipo mantuvo el precio anual y dejó el cambio mensual para después del lanzamiento.\n\n## Action Items\n- [ ] Avisar hoy a ventas\n- [ ] Enviar las cifras de tickets del último trimestre",
         "engines.title": "Tú eliges quién lee la transcripción.",
-        "engines.copy": "La transcripción siempre se ejecuta en tu PC. Para resúmenes y chat, elige el motor en el que confías. Si eliges uno en la nube, la transcripción va a ese proveedor.",
+        "engines.copy": "La transcripción se ejecuta en tu PC. Si prefieres ElevenLabs con tu propia clave, el audio va a ElevenLabs. Para resúmenes y chat, elige el motor en el que confías. Si eliges uno en la nube, la transcripción va a ese proveedor.",
         "engines.transcription": "Transcripción",
-        "engines.transcriptionBody": "NVIDIA Nemotron. Se descarga una sola vez durante la configuración (unos 0,74 GB).",
+        "engines.transcriptionBody": "NVIDIA Nemotron. Se descarga una sola vez durante la configuración (unos 0,74 GB). O ElevenLabs, con tu propia clave.",
         "engines.localBody": "Funciona sin cuenta, sin servidor y gratis.",
         "engines.cliBody": "Tu propia herramienta de línea de comandos, instalada y con sesión iniciada.",
         "engines.apiKey": "Clave de API",
-        "engines.apiKeyBody": "OpenAI, Anthropic, Gemini o cualquier servidor compatible con OpenAI, con tu propia clave.",
+        "engines.apiKeyBody": "OpenAI, Anthropic, Gemini, Groq o cualquier servidor compatible con OpenAI, con tu propia clave.",
         "engines.langs": "Transcribe inglés, español, portugués, francés, alemán, italiano, neerlandés, japonés y chino, o detecta el idioma por ti. La aplicación y sus resúmenes están en inglés y español.",
         "close.title": "Descarga Vozella para Windows.",
         "close.cta": "Descargar para Windows",
