@@ -1,0 +1,6 @@
+renders/
+.hyperframes/
+check.json
+check.err
+.thumbnails/
+.waveform-cache/

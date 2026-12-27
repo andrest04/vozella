@@ -17,6 +17,7 @@ export default tseslint.config(
       'native/**/index.d.ts',
       'website/**',
       'video/assets/vendor/**',
+      'video-launch/assets/vendor/**',
       'docs/**',
       'scripts/**',
       '.claude/**',
@@ -52,6 +53,11 @@ export default tseslint.config(
       globals: { ...globals.node },
     },
     rules: { ...tseslint.configs.disableTypeChecked.rules, 'no-console': 'off' },
+  },
+  {
+    // The capture script also holds the functions it runs inside the app's pages.
+    files: ['video-launch/capture/**/*.mjs'],
+    languageOptions: { globals: { ...globals.browser } },
   },
   {
     files: ['**/*.test.{ts,tsx}'],
