@@ -137,7 +137,9 @@ describe('MoveToProjectPopover', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Move to project' })).not.toBeInTheDocument();
     });
-    expect(trigger).toHaveFocus();
+    await waitFor(() => {
+      expect(trigger).toHaveFocus();
+    });
     expect(onMove).not.toHaveBeenCalled();
   });
 

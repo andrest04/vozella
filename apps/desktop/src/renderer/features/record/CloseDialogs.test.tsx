@@ -51,7 +51,9 @@ describe('CloseDialogs', () => {
   it('asks to stop first, with Keep recording as the default, and answers Stop and save', async () => {
     send('r1', 'confirm-stop');
     const dialog = await screen.findByRole('dialog', { name: 'Stop recording before closing?' });
-    expect(screen.getByRole('button', { name: 'Keep recording' })).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Keep recording' })).toHaveFocus();
+    });
     expect(dialog).toHaveTextContent('Vozella is still recording.');
     await userEvent.click(screen.getByRole('button', { name: 'Stop and save' }));
     expect(answers).toEqual([{ requestId: 'r1', accepted: true }]);

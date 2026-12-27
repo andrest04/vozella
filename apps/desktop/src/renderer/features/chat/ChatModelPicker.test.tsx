@@ -344,7 +344,10 @@ describe('model picker popup', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Models' })).toBeNull();
     });
-    expect(await chip()).toHaveFocus();
+    const chipButton = await chip();
+    await waitFor(() => {
+      expect(chipButton).toHaveFocus();
+    });
   });
 });
 

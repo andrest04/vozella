@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { RecordingStateDto } from '@vozella/contracts';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../app/test-providers';
@@ -316,7 +316,9 @@ describe('Discard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Discard' }));
     const dialog = await screen.findByRole('dialog', { name: 'Discard this recording?' });
     expect(within(dialog).getByText('The audio is deleted. Nothing is saved.')).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Keep recording' })).toHaveFocus();
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Keep recording' })).toHaveFocus();
+    });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep recording' }));
     expect(api.named('recording.discard')).toHaveLength(0);
     expect(screen.queryByRole('dialog')).toBeNull();

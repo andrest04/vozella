@@ -461,7 +461,12 @@ describe('SessionRoute', () => {
       expect(fake.calls.some((c) => c.name === 'session.rename')).toBe(false);
       await userEvent.click(screen.getByTestId('BtnSessionRename'));
       dialog = await screen.findByRole('dialog');
-      await userEvent.type(within(dialog).getByRole('textbox'), 'z{Enter}');
+      const title = within(dialog).getByRole('textbox');
+      // Getting the focus selects the whole title, so typing before that would replace it.
+      await waitFor(() => {
+        expect(document.activeElement).toBe(title);
+      });
+      await userEvent.type(title, 'z{Enter}');
       await waitFor(() => {
         expect(fake.calls.find((c) => c.name === 'session.rename')?.input).toEqual({
           id: A,
