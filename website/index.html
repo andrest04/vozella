@@ -33,11 +33,18 @@
 <meta property="og:title" data-i18n-attr="content:meta.title" content="Vozella: Every meeting, written down.">
 <meta property="og:description" data-i18n-attr="content:meta.description" content="Vozella takes notes for your meetings on Windows. No bot joins the call. Your meetings stay as Markdown files.">
 <meta property="og:type" content="website">
-<meta name="twitter:card" content="summary">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<meta property="og:url" content="https://andrest04.github.io/vozella/">
+<meta property="og:image" content="https://andrest04.github.io/vozella/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Vozella. Every meeting, written down.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://andrest04.github.io/vozella/">
+<link rel="preload" href="fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face { font-family: "Schibsted Grotesk"; src: url("fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "IBM Plex Mono"; src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
   /* Layout idea: the page is one meeting, read top to bottom. Every section is stamped with the moment it happens. */
   :root {
     --paper: #ffffff; --paper-raised: #f5f5f5; --ink: #0a0a0a; --on-ink: #ffffff;
@@ -65,12 +72,19 @@
     --signal: #ff5a4f; color-scheme: dark;
   }
 
+  /* What Vozella puts over a call is dark in both themes, as in the app. */
+  .incall {
+    --paper: #0a0a0a; --paper-raised: #212121; --ink: #ffffff; --on-ink: #0a0a0a;
+    --ink-muted: #a3a3a3; --ink-faint: #8a8a8a; --border-control: #6b6b6b; --hairline: #333333;
+    --signal: #ff5a4f; color: var(--ink); color-scheme: dark;
+  }
+
   /* Spanish labels run longer. */
   html:lang(es) { --stamp-col: 136px; --seq-col: 156px; }
   /* Spanish visitors see nothing until the script at the end of the body has translated the page. */
   .i18n-pending body { visibility: hidden; }
 
-  * { box-sizing: border-box; }
+  *, ::before, ::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 92px; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 400 16px/24px var(--sans); -webkit-font-smoothing: antialiased; }
   h1, h2, p, ul, ol, figure, dl, dd { margin: 0; padding: 0; }
@@ -106,7 +120,7 @@
     transition: max-width .8s cubic-bezier(.22, .8, .24, 1), height .8s cubic-bezier(.22, .8, .24, 1), margin-top .8s cubic-bezier(.22, .8, .24, 1), padding .8s cubic-bezier(.22, .8, .24, 1), background-color .55s ease, border-color .55s ease, box-shadow .55s ease;
   }
   .top.is-pill {
-    max-width: 780px; height: 54px; margin-top: 16px; padding-inline: 20px;
+    max-width: 880px; height: 54px; margin-top: 16px; padding-inline: 20px 9px;
     /* Matte glass: enough paper to keep the labels readable, blurred hard so nothing sharp shows through. */
     background-color: color-mix(in srgb, var(--paper) 76%, transparent);
     -webkit-backdrop-filter: blur(22px) saturate(130%);
@@ -131,11 +145,14 @@
     .top.is-pill { background-color: Canvas; border-color: CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }
   }
   .brand { display: inline-flex; align-items: center; gap: 8px; font: 600 20px/1 var(--sans); letter-spacing: -.01em; text-decoration: none; }
-  .brand svg { width: 24px; height: 24px; }
+  /* The mark is inset in its box; pull it to the edge the headings sit on. */
+  .brand svg { width: 24px; height: 24px; margin-left: -5px; }
   .top nav { display: flex; align-items: center; gap: 24px; font: 500 14px/20px var(--sans); }
-  .top nav a:not(.btn) { text-decoration: none; color: var(--ink-muted); }
+  .top nav a:not(.btn) { white-space: nowrap; text-decoration: none; color: var(--ink-muted); }
   .top nav a:not(.btn):hover { color: var(--ink); }
-  .top .btn { min-height: 36px; padding: 0 14px; }
+  /* The download follows the reader once the hero's button is out of reach. */
+  .top .btn { display: none; min-height: 36px; padding: 0 16px; border-radius: 999px; }
+  .top.is-pill .btn { display: inline-flex; }
   .top-end { display: flex; align-items: center; gap: 24px; }
   .repo { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; color: var(--ink-muted); text-decoration: none; }
   .repo:hover { color: var(--ink); }
@@ -169,9 +186,11 @@
   .app-bar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--hairline); font: 500 13px/1 var(--sans); }
   .app-bar svg { width: 16px; height: 16px; }
   .app-body { display: grid; grid-template-columns: 176px minmax(0, 1fr); }
-  .app-nav { padding: 16px 8px; background: var(--paper-raised); display: grid; gap: 2px; align-content: start; font: 500 14px/20px var(--sans); color: var(--ink-muted); }
-  .app-nav li { padding: 8px 12px; border-radius: 4px; }
-  .app-nav li.on { background: var(--ink); color: var(--on-ink); }
+  .app-nav { padding: 16px 8px; background: var(--paper-raised); display: flex; flex-direction: column; gap: 2px; font: 500 14px/20px var(--sans); color: var(--ink-muted); }
+  .app-nav li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 4px; }
+  .app-nav li.on { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+  .app-nav .last { margin-top: auto; }
+  .i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .stage { display: grid; min-height: 468px; }
   .panel { grid-area: 1 / 1; padding: clamp(16px, 2.4vw, 32px); min-width: 0; transition: opacity 320ms; }
   .panel[hidden] { display: block; opacity: 0; visibility: hidden; }
@@ -215,26 +234,38 @@
   h2 { font: 600 clamp(32px, 4.4vw, 56px)/1.04 var(--sans); letter-spacing: -.03em; text-wrap: balance; }
   .moment p.copy { margin-top: 16px; max-width: 46ch; font-size: 18px; line-height: 28px; color: var(--ink-muted); text-wrap: pretty; }
 
-  .card { background: var(--paper-raised); border-radius: 4px; padding: clamp(16px, 2.4vw, 24px); }
-  .toast { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; max-width: 400px; padding: 16px; background: var(--paper); border: 1px solid var(--border-control); border-radius: 4px; }
-  .toast svg { width: 32px; height: 32px; }
-  .toast strong { font-weight: 600; display: block; }
-  .toast div span { color: var(--ink-muted); font-size: 14px; line-height: 20px; display: block; }
-  .toast .btn { grid-column: 2; justify-self: start; min-height: 32px; padding: 0 12px; font-size: 13px; cursor: default; }
-  .toast .btn:hover, .toast .btn:active { opacity: 1; }
-  .rows { background: var(--paper); border: 1px solid var(--hairline); border-radius: 4px; }
-  .rows li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 20px; }
+  .card { align-self: stretch; display: grid; align-content: center; background: var(--paper-raised); border-radius: 4px; padding: clamp(16px, 3vw, 40px); }
+  .toast { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px; background: var(--paper-raised); border: 1px solid var(--hairline); border-radius: 6px; }
+  .toast .tile { display: grid; place-items: center; width: 40px; height: 40px; background: var(--paper); border: 1px solid var(--hairline); border-radius: 4px; }
+  .toast .tile svg { width: 24px; height: 24px; }
+  .toast strong { font-weight: 500; font-size: 15px; line-height: 20px; display: block; }
+  .toast div span { color: var(--ink-muted); font-size: 13px; line-height: 20px; display: block; }
+  .toast .go { display: flex; align-items: center; min-height: 36px; padding: 0 14px; font: 500 13px/20px var(--sans); background: var(--ink); color: var(--on-ink); border-radius: 4px; }
+  .pick b { display: block; font: 500 14px/20px var(--sans); }
+  .rows { margin-top: 8px; border-block: 1px solid var(--hairline); }
+  .rows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--hairline); font-size: 15px; line-height: 20px; color: var(--ink-muted); }
   .rows li:first-child { border-top: 0; }
-  .rows li span { color: var(--ink-muted); }
-  .rows li.sel { font-weight: 500; }
-  .rows li.sel b { font-weight: inherit; }
-  .rows li.sel span { font-weight: 400; font-size: 13px; white-space: nowrap; }
+  .rows li::before { content: ""; width: 16px; height: 16px; flex: none; border: 1px solid var(--border-control); border-radius: 50%; background: var(--paper); }
+  .rows li.sel { color: var(--ink); font-weight: 500; }
+  .rows li.sel::before { border: 5px solid var(--ink); }
   .status { margin-top: 12px; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
-  .status + .status { margin-top: 0; }
+  .over { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+  .copilot { padding: 16px; background: var(--paper-raised); border: 1px solid var(--hairline); border-radius: 12px; }
+  .copilot > p { font: 500 14px/20px var(--sans); }
+  .answer { margin-block: 12px; padding: 16px; background: var(--paper); border: 1px solid var(--hairline); border-radius: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips span { padding: 5px 12px; font: 500 13px/20px var(--sans); border: 1px solid var(--border-control); border-radius: 4px; }
+  .pill { display: grid; justify-items: center; gap: 14px; padding: 14px 10px; background: var(--paper-raised); border: 1px solid var(--hairline); border-radius: 999px; }
+  .pill .mk { width: 24px; height: 24px; }
+  .pill .mono { font-size: 12px; color: var(--ink-muted); }
+  .pill .off { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--signal); color: var(--on-ink); }
+  .editor { min-height: 132px; padding: 16px; background: var(--paper); border: 1px solid var(--border-control); border-radius: 4px; font-size: 16px; line-height: 24px; }
+  .editor::after { content: ""; display: inline-block; width: 1px; height: 18px; margin-left: 2px; vertical-align: -3px; background: var(--ink); }
+  .capsule { justify-self: center; display: inline-flex; align-items: center; gap: 12px; max-width: 100%; min-height: 44px; margin-top: -22px; padding: 8px 20px 8px 16px; background: var(--paper-raised); border: 1px solid var(--hairline); border-radius: 999px; font: 500 14px/20px var(--sans); box-shadow: 0 2px 6px rgb(0 0 0 / .32); }
+  .capsule .mk { width: 20px; height: 20px; }
+  .capsule .key { padding-left: 12px; border-left: 1px solid var(--hairline); font: 400 12px/20px var(--mono); color: var(--ink-muted); }
   .q { font-weight: 500; }
-  .a { margin-top: 8px; color: var(--ink-muted); font-size: 14px; line-height: 20px; }
-  .label { font: 400 13px/20px var(--mono); color: var(--ink-faint); margin-bottom: 8px; }
-  .ghost { display: inline-flex; align-items: center; min-height: 32px; margin-top: 16px; padding: 0 12px; font: 500 13px/1 var(--sans); border: 1px solid var(--border-control); border-radius: 4px; }
+  .a { margin-top: 8px; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
   .seq li { display: grid; grid-template-columns: var(--seq-col) minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--hairline); font-size: 14px; line-height: 20px; }
   .seq li:first-child { border-top: 0; padding-top: 0; }
   .seq li:last-child { padding-bottom: 0; }
@@ -246,13 +277,26 @@
 
   /* The slab: the one loud place on the page. */
   .on-ink { background: var(--ink); color: var(--on-ink); }
-  .slab { position: relative; overflow: hidden; }
+  /* clip, not hidden: hidden would make the slab its own scroller and stop the bars. */
+  .slab { position: relative; overflow: clip; }
   .hang { display: block; width: 100%; height: clamp(180px, 34vw, 500px); }
   .hang rect { fill: var(--on-ink); }
+  /* The page's one moment: the mark's bars run down like a level as the slab arrives. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hang { view-timeline: --hang block; }
+      .hang rect { transform-box: fill-box; transform-origin: top; animation: hang cubic-bezier(.16, 1, .3, 1) both; animation-timeline: --hang; animation-range: entry 10% cover 55%; }
+      .hang rect:nth-child(even) { animation-range: entry 25% cover 62%; }
+      .hang rect:nth-child(3) { animation-range: entry 0% cover 70%; }
+    }
+  }
+  @keyframes hang { from { transform: scaleY(.06); } }
   .slab-body { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 32px clamp(24px, 5vw, 80px); padding-block: clamp(32px, 5vw, 72px) clamp(56px, 8vw, 112px); align-items: start; }
   .slab h2 { font-size: clamp(44px, 7.4vw, 104px); line-height: .96; letter-spacing: -.04em; }
   .slab p.copy { margin-top: 24px; max-width: 42ch; font-size: 18px; line-height: 28px; opacity: .74; }
-  .file { border: 1px solid var(--hairline-on-ink); border-radius: 4px; padding: 16px; font: 400 13px/22px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .doc { border: 1px solid var(--hairline-on-ink); border-radius: 4px; font: 400 clamp(13px, 1.1vw, 15px)/1.7 var(--mono); overflow-wrap: anywhere; }
+  .doc p { padding: 12px 20px; border-bottom: 1px solid var(--hairline-on-ink); color: var(--on-ink-muted); }
+  .file { padding: 20px; white-space: pre-wrap; }
 
   /* Engines */
   .engines { padding-block: clamp(56px, 8vw, 112px); }
@@ -261,7 +305,9 @@
   .engine-grid p.copy { margin-top: 16px; max-width: 42ch; font-size: 18px; line-height: 28px; color: var(--ink-muted); }
   table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 22px; }
   th, td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-top: 1px solid var(--hairline); }
-  tr:first-child th, tr:first-child td { border-top: 1px solid var(--ink); }
+  th[scope="rowgroup"] { width: auto; padding-top: 12px; border-top: 1px solid var(--ink); font: 600 18px/24px var(--sans); letter-spacing: -.01em; }
+  tbody + tbody th[scope="rowgroup"] { padding-top: 12px; }
+  tbody:not(:last-child) tr:last-child > * { padding-bottom: 40px; }
   th { font-weight: 500; width: 34%; }
   td { color: var(--ink-muted); }
   .langs { margin-top: 24px; font-size: 14px; line-height: 22px; color: var(--ink-faint); max-width: 64ch; }
@@ -269,9 +315,14 @@
   /* Close */
   .close { border-top: 1px solid var(--ink); padding-block: clamp(56px, 8vw, 112px); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 32px; }
   .close h2 { font-size: clamp(40px, 6.4vw, 88px); line-height: .98; letter-spacing: -.04em; max-width: 13ch; }
+  .close .get { display: grid; gap: 16px; justify-items: start; max-width: 40ch; }
+  .close small { font-size: 14px; line-height: 20px; color: var(--ink-muted); }
   footer { border-top: 1px solid var(--hairline); padding-block: 24px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--ink-faint); font-size: 14px; line-height: 20px; }
 
   @media (max-width: 900px) {
+    /* The pill has no room for the section links next to the download. */
+    .top.is-pill nav { display: none; }
+    .top.is-pill { max-width: 520px; }
     .moment { grid-template-columns: minmax(0, 1fr); }
     .slab-body, .engine-grid { grid-template-columns: minmax(0, 1fr); }
   }
@@ -279,18 +330,24 @@
     html:lang(es) { --seq-col: 116px; }
     .top nav a:not(.btn) { display: none; }
     .top-end { gap: 12px; }
-    .top.is-pill { padding-inline: 14px; }
-    .top.is-pill .top-end { gap: 6px; }
+    .top.is-pill { padding-inline: 16px 9px; }
+    .top.is-pill .repo { display: none; }
     .top.is-pill .lang { --lang-width: 32px; }
     .app-body { grid-template-columns: minmax(0, 1fr); }
-    .app-nav { display: flex; overflow: hidden; padding: 8px; }
+    .app-nav { flex-direction: row; overflow: hidden; padding: 8px; }
     .app-nav li { padding: 4px 10px; font-size: 13px; }
-    .app-nav .wide { display: none; }
+    .app-nav .i, .app-nav .wide { display: none; }
+    .toast { grid-template-columns: 40px minmax(0, 1fr); }
+    .toast .go { grid-column: 2; justify-self: start; }
+    .copilot { padding: 12px; }
     .stage { min-height: 0; }
     .polish { padding-top: 48px; }
     .line { grid-template-columns: 52px minmax(0, 1fr); }
     .steps .sample { width: 100%; }
     th { width: 40%; }
+  }
+  @media (max-width: 360px) {
+    .top.is-pill .brand { font-size: 0; gap: 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
@@ -305,6 +362,13 @@
   <symbol id="mark" viewBox="0 0 24 24">
     <path fill="currentColor" d="M5 6h2v3H5zM8 6h2v8H8zM11 6h2v13h-2zM14 6h2v8h-2zM17 6h2v3h-2z"/>
   </symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
+  <symbol id="i-projects" viewBox="0 0 24 24"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="m16 6 4 14M12 6v14M8 8v12M4 4v16"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="tile" viewBox="0 0 24 24">
     <rect width="24" height="24" rx="5.4" fill="#0a0a0a"/>
     <path fill="#ffffff" d="M5 6h2v3H5zM8 6h2v8H8zM11 6h2v13h-2zM14 6h2v8h-2zM17 6h2v3h-2z"/>
@@ -332,9 +396,10 @@
         </span>
       </a>
       <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
-        <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
-        <button type="button" data-lang="es" lang="es" aria-label="Español" aria-pressed="false">ES</button>
+        <button type="button" data-lang="en" lang="en" aria-label="EN, English" aria-pressed="true">EN</button>
+        <button type="button" data-lang="es" lang="es" aria-label="ES, Español" aria-pressed="false">ES</button>
       </div>
+      <a class="btn" href="https://github.com/andrest04/vozella/releases/latest/download/Vozella-Setup.exe" data-i18n="nav.download">Download</a>
     </div>
   </header>
 </div>
@@ -357,9 +422,10 @@
         <div class="app-bar"><svg aria-hidden="true"><use href="#tile"/></svg>Vozella</div>
         <div class="app-body">
           <ul class="app-nav">
-            <li data-nav="record" class="on" data-i18n="app.navRecord">Record</li>
-            <li data-nav="library" data-i18n="app.navLibrary">Library</li>
-            <li class="wide" data-i18n="app.navSettings">Settings</li>
+            <li data-nav="record" class="on"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg><span data-i18n="app.navRecord">Record</span></li>
+            <li data-nav="projects"><svg class="i" aria-hidden="true"><use href="#i-projects"/></svg><span data-i18n="app.navProjects">Projects</span></li>
+            <li data-nav="library"><svg class="i" aria-hidden="true"><use href="#i-library"/></svg><span data-i18n="app.navLibrary">Library</span></li>
+            <li class="wide last"><svg class="i" aria-hidden="true"><use href="#i-settings"/></svg><span data-i18n="app.navSettings">Settings</span></li>
           </ul>
           <div class="stage">
             <div class="panel" data-panel="listen">
@@ -418,10 +484,10 @@
         <p class="copy" data-i18n="detect.copy">Join a Zoom, Teams or Meet call and Vozella offers to take notes. One click starts the recording, so you don't have to remember it.</p>
       </div>
       <div class="card">
-        <div class="toast">
-          <svg aria-hidden="true"><use href="#tile"/></svg>
-          <div><strong data-i18n="app.callTitle">A call is happening</strong><span data-i18n="app.callBody">Take notes in Vozella so you don't miss it.</span></div>
-          <span class="btn" data-i18n="app.startRecording">Start recording</span>
+        <div class="toast incall">
+          <span class="tile"><svg aria-hidden="true"><use href="#mark"/></svg></span>
+          <div><strong data-i18n="app.callTitle">Zoom meeting detected</strong><span data-i18n="app.callBody">Take notes with Vozella</span></div>
+          <span class="go" data-i18n="app.startRecording">Start recording</span>
         </div>
       </div>
     </section>
@@ -433,13 +499,15 @@
         <p class="copy" data-i18n="capture.copy">No bot, no invite, nobody asking who that extra guest is. Vozella records on your PC, from your microphone and either all system audio or the one app you pick.</p>
       </div>
       <div class="card">
-        <ul class="rows">
-          <li class="sel"><b data-i18n="app.allSystemAudio">All system audio</b><span data-i18n="capture.selected">Selected</span></li>
-          <li>Zoom</li>
-          <li>Microsoft Teams</li>
-        </ul>
-        <p class="status" data-i18n="app.statusRecording">Recording... mic + system audio.</p>
-        <p class="status" data-i18n="app.statusPaused">Paused. The break is not recorded.</p>
+        <div class="pick">
+          <b data-i18n="app.meetingAudio">Meeting audio</b>
+          <ul class="rows">
+            <li class="sel" data-i18n="app.allSystemAudio">All system audio</li>
+            <li>Zoom</li>
+            <li>Microsoft Teams</li>
+          </ul>
+        </div>
+        <p class="status" data-i18n="app.statusPaused">Pause any time. The break is not recorded.</p>
       </div>
     </section>
 
@@ -450,10 +518,23 @@
         <p class="copy" data-i18n="copilot.copy">The Live copilot stays on top of your call. It spots the questions people ask out loud and answers from what has been said so far, so you can look up without losing your place.</p>
       </div>
       <div class="card">
-        <p class="label" data-i18n="app.liveCopilot">Live copilot</p>
-        <p class="q" data-i18n="copilot.question">Did we agree on a date for the launch?</p>
-        <p class="a" data-i18n="copilot.answer">Not yet. Marta suggested the 18th a few minutes ago and nobody has confirmed it.</p>
-        <span class="ghost" data-i18n="app.whatDidIMiss">What did I miss?</span>
+        <div class="over incall">
+          <div class="copilot">
+            <p data-i18n="app.liveCopilot">Live copilot</p>
+            <div class="answer">
+              <p class="q" data-i18n="copilot.question">Did we agree on a date for the launch?</p>
+              <p class="a" data-i18n="copilot.answer">Not yet. Marta suggested the 18th a few minutes ago and nobody has confirmed it.</p>
+            </div>
+            <div class="chips"><span data-i18n="app.whatDidIMiss">What did I miss?</span><span data-i18n="app.explain">Explain simply</span></div>
+          </div>
+          <div class="pill" aria-hidden="true">
+            <svg class="mk"><use href="#mark"/></svg>
+            <span class="mono">12:41</span>
+            <svg class="i" aria-hidden="true"><use href="#i-pause"/></svg>
+            <span class="off"><svg class="i" aria-hidden="true"><use href="#i-stop"/></svg></span>
+            <svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -485,6 +566,18 @@
         <p class="a"><span data-i18n="recall.answer">Support tickets rose after the last change, so the team waited until after the launch on the 18th. See</span> <u data-i18n="sample.title">Pricing review</u>.</p>
       </div>
     </section>
+
+    <section class="moment">
+      <div class="stamp" data-i18n="dictate.stamp">Any time</div>
+      <div>
+        <h2 data-i18n="dictate.title">No meeting? Dictate.</h2>
+        <p class="copy" data-i18n="dictate.copy">Press Ctrl+Shift+Space, speak, and Vozella types the text into the app in front of you. Press it again to stop.</p>
+      </div>
+      <div class="card">
+        <p class="editor" data-i18n="dictate.sample">Hi Marta, we are keeping the monthly price until after the launch.</p>
+        <div class="capsule incall"><svg class="mk" aria-hidden="true"><use href="#mark"/></svg><span data-i18n="app.listening">Listening</span><span class="key">Ctrl Shift Space</span></div>
+      </div>
+    </section>
   </div>
 
   <section class="on-ink slab" id="files">
@@ -500,7 +593,9 @@
         <h2 data-i18n="files.title">Your meetings are files.</h2>
         <p class="copy" data-i18n="files.copy">Each meeting is a Markdown file in your Documents folder, with its recording next to it. Open them in any editor, back them up however you like, and keep them if you ever stop using Vozella.</p>
       </div>
-      <div class="file" role="group" aria-label="A meeting saved as a Markdown file" data-i18n-attr="aria-label:files.label" data-i18n="files.sample">---
+      <div class="doc">
+        <p data-i18n="files.name">2026-11-13 Pricing review.md</p>
+        <div class="file" role="group" aria-label="A meeting saved as a Markdown file" data-i18n-attr="aria-label:files.label" data-i18n="files.sample">---
 title: Pricing review
 ---
 
@@ -510,6 +605,7 @@ The team kept annual pricing as is and held the monthly change until after the l
 ## Action Items
 - [ ] Tell sales today
 - [ ] Send last quarter's ticket numbers</div>
+      </div>
     </div>
   </section>
 
@@ -517,14 +613,21 @@ The team kept annual pricing as is and held the monthly change until after the l
     <div class="engine-grid">
       <div>
         <h2 id="engines-title" data-i18n="engines.title">You choose who reads the transcript.</h2>
-        <p class="copy" data-i18n="engines.copy">Transcription runs on your PC. If you choose ElevenLabs with your own key instead, the audio goes to ElevenLabs. For summaries and chat, pick the engine you trust. Pick a cloud one and the transcript goes to that provider.</p>
+        <p class="copy" data-i18n="engines.copy">Transcription runs on your PC by default. For summaries and chat, pick the engine you trust. Pick a cloud engine and your meeting goes to that provider.</p>
       </div>
       <div>
         <table aria-labelledby="engines-title">
-          <tr><th scope="row" data-i18n="engines.transcription">Transcription</th><td data-i18n="engines.transcriptionBody">NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB). Or ElevenLabs, with your own key.</td></tr>
-          <tr><th scope="row">Local</th><td data-i18n="engines.localBody">Works with no account, no server and no cost.</td></tr>
-          <tr><th scope="row">Claude Code, Codex</th><td data-i18n="engines.cliBody">Your own installed and signed-in command line tool.</td></tr>
-          <tr><th scope="row" data-i18n="engines.apiKey">API key</th><td data-i18n="engines.apiKeyBody">OpenAI, Anthropic, Gemini, Groq or any OpenAI-compatible server, with your own key.</td></tr>
+          <tbody>
+            <tr><th scope="rowgroup" colspan="2" data-i18n="engines.transcription">Transcription</th></tr>
+            <tr><th scope="row" data-i18n="engines.onPc">On your PC</th><td data-i18n="engines.transcriptionBody">NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB).</td></tr>
+            <tr><th scope="row">ElevenLabs</th><td data-i18n="engines.elevenBody">With your own key. The audio goes to ElevenLabs.</td></tr>
+          </tbody>
+          <tbody>
+            <tr><th scope="rowgroup" colspan="2" data-i18n="engines.summaries">Summaries and chat</th></tr>
+            <tr><th scope="row" data-i18n="engines.local">Local model</th><td data-i18n="engines.localBody">Works with no account, no server and no cost.</td></tr>
+            <tr><th scope="row">Claude Code, Codex</th><td data-i18n="engines.cliBody">Your own installed and signed-in command line tool.</td></tr>
+            <tr><th scope="row" data-i18n="engines.apiKey">API key</th><td data-i18n="engines.apiKeyBody">OpenAI, Anthropic, Gemini, Groq or any OpenAI-compatible server, with your own key.</td></tr>
+          </tbody>
         </table>
         <p class="langs" data-i18n="engines.langs">Transcribes English, Spanish, Portuguese, French, German, Italian, Dutch, Japanese and Chinese, or detects the language for you. The app and its summaries are in English and Spanish.</p>
       </div>
@@ -534,7 +637,10 @@ The team kept annual pricing as is and held the monthly change until after the l
   <div class="wrap">
     <section class="close" id="download">
       <h2 data-i18n="close.title">Download Vozella for Windows.</h2>
-      <a class="btn" href="https://github.com/andrest04/vozella/releases/latest/download/Vozella-Setup.exe"><span data-i18n="close.cta">Download for Windows</span><svg class="win" aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z"/></svg></a>
+      <div class="get">
+        <a class="btn" href="https://github.com/andrest04/vozella/releases/latest/download/Vozella-Setup.exe"><span data-i18n="close.cta">Download for Windows</span><svg class="win" aria-hidden="true" viewBox="0 0 16 16"><path fill="currentColor" d="M0 0h7.5v7.5H0zM8.5 0H16v7.5H8.5zM0 8.5h7.5V16H0zM8.5 8.5H16V16H8.5z"/></svg></a>
+        <small data-i18n="close.note">For Windows x64. The beta is not signed yet, so Windows may warn you: choose More info, then Run anyway.</small>
+      </div>
     </section>
     <footer>
       <span>Vozella</span>
@@ -556,6 +662,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "nav.how": "How it works",
         "nav.files": "Your files",
         "nav.engines": "Engines",
+        "nav.download": "Download",
         "nav.github": "Vozella on GitHub",
         "nav.stars": "stars",
         "lang.label": "Language",
@@ -567,6 +674,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "demo.label": "Vozella on a sample meeting. It records with a live transcript, polishes the transcript after you stop, then shows a summary and action items.",
         "demo.caption": "Sample meeting, redrawn from the app.",
         "app.navRecord": "Record",
+        "app.navProjects": "Projects",
         "app.navLibrary": "Library",
         "app.navSettings": "Settings",
         "app.recording": "Recording",
@@ -578,14 +686,16 @@ The team kept annual pricing as is and held the monthly change until after the l
         "app.stepRecord": "Record",
         "app.stepStop": "Stop",
         "app.stepSummary": "Summary",
-        "app.callTitle": "A call is happening",
-        "app.callBody": "Take notes in Vozella so you don't miss it.",
+        "app.callTitle": "Zoom meeting detected",
+        "app.callBody": "Take notes with Vozella",
         "app.startRecording": "Start recording",
         "app.allSystemAudio": "All system audio",
-        "app.statusRecording": "Recording... mic + system audio.",
-        "app.statusPaused": "Paused. The break is not recorded.",
+        "app.statusPaused": "Pause any time. The break is not recorded.",
         "app.liveCopilot": "Live copilot",
         "app.whatDidIMiss": "What did I miss?",
+        "app.explain": "Explain simply",
+        "app.listening": "Listening",
+        "app.meetingAudio": "Meeting audio",
         "app.seqStop": "Stop",
         "app.seqTranscript": "Transcript",
         "app.seqSummary": "Summary",
@@ -610,7 +720,6 @@ The team kept annual pricing as is and held the monthly change until after the l
         "detect.copy": "Join a Zoom, Teams or Meet call and Vozella offers to take notes. One click starts the recording, so you don't have to remember it.",
         "capture.title": "Nothing joins the call.",
         "capture.copy": "No bot, no invite, nobody asking who that extra guest is. Vozella records on your PC, from your microphone and either all system audio or the one app you pick.",
-        "capture.selected": "Selected",
         "copilot.title": "Lost the thread? Ask.",
         "copilot.copy": "The Live copilot stays on top of your call. It spots the questions people ask out loud and answers from what has been said so far, so you can look up without losing your place.",
         "copilot.question": "Did we agree on a date for the launch?",
@@ -626,14 +735,23 @@ The team kept annual pricing as is and held the monthly change until after the l
         "recall.copy": "Chat with one meeting, a project or everything you have recorded. Answers link back to the meetings they came from.",
         "recall.question": "Why did we hold the monthly price?",
         "recall.answer": "Support tickets rose after the last change, so the team waited until after the launch on the 18th. See",
+        "dictate.stamp": "Any time",
+        "dictate.title": "No meeting? Dictate.",
+        "dictate.copy": "Press Ctrl+Shift+Space, speak, and Vozella types the text into the app in front of you. Press it again to stop.",
+        "dictate.sample": "Hi Marta, we are keeping the monthly price until after the launch.",
         "files.title": "Your meetings are files.",
         "files.copy": "Each meeting is a Markdown file in your Documents folder, with its recording next to it. Open them in any editor, back them up however you like, and keep them if you ever stop using Vozella.",
         "files.label": "A meeting saved as a Markdown file",
+        "files.name": "2026-11-13 Pricing review.md",
         "files.sample": "---\ntitle: Pricing review\n---\n\n## Summary\nThe team kept annual pricing as is and held the monthly change until after the launch.\n\n## Action Items\n- [ ] Tell sales today\n- [ ] Send last quarter's ticket numbers",
         "engines.title": "You choose who reads the transcript.",
-        "engines.copy": "Transcription runs on your PC. If you choose ElevenLabs with your own key instead, the audio goes to ElevenLabs. For summaries and chat, pick the engine you trust. Pick a cloud one and the transcript goes to that provider.",
+        "engines.copy": "Transcription runs on your PC by default. For summaries and chat, pick the engine you trust. Pick a cloud engine and your meeting goes to that provider.",
         "engines.transcription": "Transcription",
-        "engines.transcriptionBody": "NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB). Or ElevenLabs, with your own key.",
+        "engines.onPc": "On your PC",
+        "engines.elevenBody": "With your own key. The audio goes to ElevenLabs.",
+        "engines.summaries": "Summaries and chat",
+        "engines.local": "Local model",
+        "engines.transcriptionBody": "NVIDIA Nemotron. Downloaded once during setup (about 0.74 GB).",
         "engines.localBody": "Works with no account, no server and no cost.",
         "engines.cliBody": "Your own installed and signed-in command line tool.",
         "engines.apiKey": "API key",
@@ -641,6 +759,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "engines.langs": "Transcribes English, Spanish, Portuguese, French, German, Italian, Dutch, Japanese and Chinese, or detects the language for you. The app and its summaries are in English and Spanish.",
         "close.title": "Download Vozella for Windows.",
         "close.cta": "Download for Windows",
+        "close.note": "For Windows x64. The beta is not signed yet, so Windows may warn you: choose More info, then Run anyway.",
         "close.footer": "For Windows"
       },
       es: {
@@ -652,6 +771,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "nav.how": "Cómo funciona",
         "nav.files": "Tus archivos",
         "nav.engines": "Motores",
+        "nav.download": "Descargar",
         "nav.github": "Vozella en GitHub",
         "nav.stars": "estrellas",
         "lang.label": "Idioma",
@@ -663,6 +783,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "demo.label": "Vozella en una reunión de ejemplo. Graba con transcripción en vivo, pule la transcripción después de detener la grabación y luego muestra un resumen y elementos de acción.",
         "demo.caption": "Reunión de ejemplo, recreada a partir de la aplicación.",
         "app.navRecord": "Grabar",
+        "app.navProjects": "Proyectos",
         "app.navLibrary": "Biblioteca",
         "app.navSettings": "Configuración",
         "app.recording": "Grabando",
@@ -674,14 +795,16 @@ The team kept annual pricing as is and held the monthly change until after the l
         "app.stepRecord": "Grabar",
         "app.stepStop": "Detener",
         "app.stepSummary": "Resumen",
-        "app.callTitle": "Hay una llamada en curso",
-        "app.callBody": "Toma notas en Vozella para no perder nada.",
+        "app.callTitle": "Reunión de Zoom detectada",
+        "app.callBody": "Toma notas con Vozella",
         "app.startRecording": "Empezar a grabar",
         "app.allSystemAudio": "Todo el audio del sistema",
-        "app.statusRecording": "Grabando... micrófono + audio del sistema.",
-        "app.statusPaused": "En pausa. La interrupción no se graba.",
+        "app.statusPaused": "Haz una pausa cuando quieras. La interrupción no se graba.",
         "app.liveCopilot": "Copiloto en vivo",
         "app.whatDidIMiss": "¿Qué me perdí?",
+        "app.explain": "Explicar fácil",
+        "app.listening": "Escuchando",
+        "app.meetingAudio": "Audio de la reunión",
         "app.seqStop": "Detener",
         "app.seqTranscript": "Transcripción",
         "app.seqSummary": "Resumen",
@@ -706,7 +829,6 @@ The team kept annual pricing as is and held the monthly change until after the l
         "detect.copy": "Únete a una llamada de Zoom, Teams o Meet y Vozella te ofrece tomar notas. Un clic inicia la grabación, así no tienes que acordarte.",
         "capture.title": "Nada se une a la llamada.",
         "capture.copy": "Sin bot, sin invitación y sin nadie preguntando quién es ese invitado de más. Vozella graba en tu PC, desde tu micrófono y desde todo el audio del sistema o la única aplicación que elijas.",
-        "capture.selected": "Seleccionado",
         "copilot.title": "¿Perdiste el hilo? Pregunta.",
         "copilot.copy": "El Copiloto en vivo se mantiene sobre tu llamada. Detecta las preguntas que la gente hace en voz alta y responde con lo dicho hasta ese momento, para que puedas levantar la vista sin perderte.",
         "copilot.question": "¿Acordamos una fecha para el lanzamiento?",
@@ -722,14 +844,23 @@ The team kept annual pricing as is and held the monthly change until after the l
         "recall.copy": "Chatea con una reunión, un proyecto o todo lo que has grabado. Las respuestas enlazan a las reuniones de donde salieron.",
         "recall.question": "¿Por qué no cambiamos el precio mensual?",
         "recall.answer": "Los tickets de soporte subieron tras el último cambio, así que el equipo esperó hasta después del lanzamiento del 18. Consulta",
+        "dictate.stamp": "Cuando quieras",
+        "dictate.title": "¿Sin reunión? Dicta.",
+        "dictate.copy": "Presiona Ctrl+Shift+Espacio, habla y Vozella escribe el texto en la aplicación que tienes delante. Presiónalo otra vez para detenerlo.",
+        "dictate.sample": "Hola, Marta: mantenemos el precio mensual hasta después del lanzamiento.",
         "files.title": "Tus reuniones son archivos.",
         "files.copy": "Cada reunión es un archivo Markdown en tu carpeta Documentos, con su grabación al lado. Ábrelos en cualquier editor, haz copias de seguridad como prefieras y consérvalos si algún día dejas de usar Vozella.",
         "files.label": "Una reunión guardada como archivo Markdown",
+        "files.name": "2026-11-13 Revisión de precios.md",
         "files.sample": "---\ntitle: Revisión de precios\n---\n\n## Summary\nEl equipo mantuvo el precio anual y dejó el cambio mensual para después del lanzamiento.\n\n## Action Items\n- [ ] Avisar hoy a ventas\n- [ ] Enviar las cifras de tickets del último trimestre",
         "engines.title": "Tú eliges quién lee la transcripción.",
-        "engines.copy": "La transcripción se ejecuta en tu PC. Si prefieres ElevenLabs con tu propia clave, el audio va a ElevenLabs. Para resúmenes y chat, elige el motor en el que confías. Si eliges uno en la nube, la transcripción va a ese proveedor.",
+        "engines.copy": "La transcripción se ejecuta en tu PC por defecto. Para resúmenes y chat, elige el motor en el que confías. Si eliges uno en la nube, tu reunión va a ese proveedor.",
         "engines.transcription": "Transcripción",
-        "engines.transcriptionBody": "NVIDIA Nemotron. Se descarga una sola vez durante la configuración (unos 0,74 GB). O ElevenLabs, con tu propia clave.",
+        "engines.onPc": "En tu PC",
+        "engines.elevenBody": "Con tu propia clave. El audio va a ElevenLabs.",
+        "engines.summaries": "Resúmenes y chat",
+        "engines.local": "Modelo local",
+        "engines.transcriptionBody": "NVIDIA Nemotron. Se descarga una sola vez durante la configuración (unos 0,74 GB).",
         "engines.localBody": "Funciona sin cuenta, sin servidor y gratis.",
         "engines.cliBody": "Tu propia herramienta de línea de comandos, instalada y con sesión iniciada.",
         "engines.apiKey": "Clave de API",
@@ -737,6 +868,7 @@ The team kept annual pricing as is and held the monthly change until after the l
         "engines.langs": "Transcribe inglés, español, portugués, francés, alemán, italiano, neerlandés, japonés y chino, o detecta el idioma por ti. La aplicación y sus resúmenes están en inglés y español.",
         "close.title": "Descarga Vozella para Windows.",
         "close.cta": "Descargar para Windows",
+        "close.note": "Para Windows x64. La beta aún no está firmada y Windows puede avisarte: elige Más información y luego Ejecutar de todas formas.",
         "close.footer": "Para Windows"
       }
     };
