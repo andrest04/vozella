@@ -978,6 +978,8 @@ function main(): void {
       // Automatic updates (installed releases only): the install asks the same exit gates.
       const updates = composeUpdates({
         isPackaged: app.isPackaged,
+        // An MSIX install; the Store updates it.
+        isStoreBuild: process.windowsStore,
         env: process.env,
         currentVersion: appVersion,
         logger: logger.child('updates'),

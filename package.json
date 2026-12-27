@@ -13,6 +13,7 @@
     "build:native": "pnpm --filter @vozella/native build",
     "build": "pnpm build:native && pnpm --filter @vozella/desktop build",
     "package": "pnpm build && pnpm --filter @vozella/desktop package",
+    "package:store": "pnpm build && pnpm --filter @vozella/desktop package:store",
     "test:e2e": "pnpm build && pnpm --filter @vozella/desktop test:e2e",
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
     "lint": "bun lint --no-script && pnpm fmt --check && pnpm --filter @vozella/native lint",

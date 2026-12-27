@@ -23,7 +23,12 @@ function port(): UpdaterPort & { downloaded?: (version: string) => void } {
 
 const timers: UpdateTimers = { after: () => () => undefined, every: () => () => undefined };
 
-function setup(isPackaged: boolean, env: Record<string, string> = {}, createPort = port) {
+function setup(
+  isPackaged: boolean,
+  env: Record<string, string> = {},
+  createPort = port,
+  isStoreBuild = false,
+) {
   const handlers = new Map<string, (event: never, ...args: unknown[]) => unknown>();
   const ipc: IpcMainLike = { handle: (name, listener) => void handlers.set(name, listener) };
   const broadcast = vi.fn();
@@ -31,6 +36,7 @@ function setup(isPackaged: boolean, env: Record<string, string> = {}, createPort
   const log = logger();
   composeUpdates({
     isPackaged,
+    isStoreBuild,
     env,
     currentVersion: '0.9.7',
     logger: log,
@@ -49,8 +55,9 @@ function setup(isPackaged: boolean, env: Record<string, string> = {}, createPort
 }
 
 describe('composeUpdates', () => {
-  it('never creates the updater in dev or e2e, yet serves an idle state', async () => {
-    for (const t of [setup(false), setup(true, { VOZELLA_E2E: '1' })]) {
+  it('never creates the updater in dev, e2e or a Store build, yet serves an idle state', async () => {
+    const builds = [setup(false), setup(true, { VOZELLA_E2E: '1' }), setup(true, {}, port, true)];
+    for (const t of builds) {
       expect(t.create).not.toHaveBeenCalled();
       expect(t.registered).toEqual(['updates.getState', 'updates.install', 'updates.check']);
       expect(await t.state()).toEqual({ currentVersion: '0.9.7', update: { status: 'idle' } });

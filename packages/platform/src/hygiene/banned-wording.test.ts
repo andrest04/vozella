@@ -16,6 +16,7 @@ const SKIPPED_DIRECTORIES = new Set([
   'dist',
   'release',
   'release-e2e',
+  'release-store',
   'target',
   'test-results',
   'playwright-report',

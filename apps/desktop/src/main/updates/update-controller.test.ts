@@ -296,4 +296,9 @@ describe('updatesEnabled', () => {
     expect(updatesEnabled(true, { VOZELLA_E2E: '1' })).toBe(false);
     expect(updatesEnabled(true, { VOZELLA_FAKE_NATIVE: '1' })).toBe(false);
   });
+
+  it('leaves updates to the Microsoft Store in a Store build', () => {
+    expect(updatesEnabled(true, {}, true)).toBe(false);
+    expect(updatesEnabled(true, {}, false)).toBe(true);
+  });
 });

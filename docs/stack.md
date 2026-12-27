@@ -7,7 +7,7 @@ Binding brief for everyone working in `apps/desktop`, `packages/*`, and `native/
 | Area | Choice | Why |
 | --- | --- | --- |
 | Shell | Electron 45.2.1, pinned exactly | Current stable; all spikes ran on it |
-| Build | electron-vite 6, electron-builder 26 (NSIS, per-user), electron-updater | Forge's Vite plugin is still experimental; MSIX target is alpha |
+| Build | electron-vite 6, electron-builder 26 (NSIS, per-user; MSIX for the Microsoft Store through its `appx` target), electron-updater (NSIS only) | Forge's Vite plugin is still experimental, and so is its MSIX maker |
 | Language | TypeScript strict, `noUncheckedIndexedAccess` | |
 | UI | React 19, Tailwind v4, Base UI primitives, own components | Editor and component ecosystem |
 | Notes editor | TipTap 3 with `@tiptap/markdown`; Markdown is the only stored form | Needs a round-trip test suite |
