@@ -99,7 +99,7 @@ test('lists the engines by group, with what a missing one needs', async () => {
     await expect(codex).toContainText('Install');
     const openai = dialog
       .getByTestId('ItemChatModelSetup')
-      .filter({ has: page.getByText('OpenAI', { exact: true }) });
+      .filter({ has: page.getByText('Your API key', { exact: true }) });
     await expect(openai).toContainText('Add key');
 
     // Guards the overlap: the popup sits wholly above the composer box, right edges aligned.
@@ -193,12 +193,12 @@ test('Add key opens Settings on that engine and keeps the engine in use', async 
     const dialog = await openPicker(page);
     await dialog
       .getByTestId('ItemChatModelSetup')
-      .filter({ has: page.getByText('OpenAI', { exact: true }) })
+      .filter({ has: page.getByText('Your API key', { exact: true }) })
       .click();
     await expect(dialog).toBeHidden();
 
     // The link picks the tab of the engines before the row opens and takes the focus.
-    const row = page.locator('button[data-engine="OpenAi"]');
+    const row = page.locator('button[data-engine="ApiKey"]');
     await expect(page.getByTestId('SettingsTab-summary')).toHaveAttribute('aria-selected', 'true');
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('aria-expanded', 'true');

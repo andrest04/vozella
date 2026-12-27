@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useId, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/I18nProvider';
-import { cn } from '../../ui';
+import { cn, Icon } from '../../ui';
 import { ProviderMark } from './ProviderMark';
 import { API_KINDS, API_NAME_KEYS } from './api-engines';
 import type { WizardEngine } from './wizard-state';
@@ -12,8 +13,10 @@ const ENGINES = [
   { engine: 'Local', name: 'Setup_LocalName.Text', hint: 'Setup_LocalHint.Text' },
 ] as const;
 
-const LIST =
-  'flex flex-col overflow-hidden rounded-control border border-hairline forced-colors:border-[CanvasText]';
+const ROW = cn(
+  'flex w-full items-start gap-3 px-3 py-2.5 text-start',
+  'transition-colors duration-150 ease-out-quick hover:bg-hover active:bg-pressed',
+);
 
 function EngineRow({
   engine,
@@ -34,10 +37,7 @@ function EngineRow({
         onClick={() => {
           onChoose(engine);
         }}
-        className={cn(
-          'flex w-full items-start gap-3 px-3 py-2.5 text-start',
-          'transition-colors duration-150 ease-out-quick hover:bg-hover active:bg-pressed',
-        )}
+        className={ROW}
       >
         <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
           <ProviderMark kind={engine} />
@@ -53,8 +53,8 @@ function EngineRow({
 
 /**
  * The first panel: pick the engine that turns a transcript into a summary. The API key engines
- * (BYOK) follow in their own list; picking one saves it and, while its key is missing, opens
- * Settings to add it.
+ * (BYOK) share the last row, which opens the list of providers; picking one saves it and, while its
+ * key is missing, opens Settings to add it.
  */
 export function EngineChooser({
   onChoose,
@@ -62,6 +62,8 @@ export function EngineChooser({
   readonly onChoose: (engine: WizardEngine) => void;
 }): ReactNode {
   const t = useT();
+  const [apiOpen, setApiOpen] = useState(false);
+  const id = useId();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="wizard-choose-heading">
       <div className="flex flex-col gap-0.5">
@@ -70,7 +72,7 @@ export function EngineChooser({
         </h3>
         <p className="text-ui text-ink-muted">{t('Setup_ChooseEngineHint.Text')}</p>
       </div>
-      <ul className={LIST}>
+      <ul className="flex flex-col overflow-hidden rounded-control border border-hairline forced-colors:border-[CanvasText]">
         {ENGINES.map(({ engine, name, hint }) => (
           <EngineRow
             key={engine}
@@ -80,23 +82,53 @@ export function EngineChooser({
             onChoose={onChoose}
           />
         ))}
-      </ul>
-      <div className="flex flex-col gap-0.5 pt-1">
-        <h4 id="wizard-api-heading" className="text-ui font-medium text-ink">
-          {t('Ui_SetupApiGroup')}
-        </h4>
-        <p className="text-ui text-ink-muted">{t('Ui_SetupApiHint')}</p>
-      </div>
-      <ul className={LIST} aria-labelledby="wizard-api-heading">
-        {API_KINDS.map((kind) => (
-          <EngineRow
-            key={kind}
-            engine={kind}
-            name={t(API_NAME_KEYS[kind])}
-            hint={null}
-            onChoose={onChoose}
-          />
-        ))}
+        <li>
+          <button
+            type="button"
+            data-testid="BtnEngineApiKey"
+            aria-expanded={apiOpen}
+            aria-controls={apiOpen ? `${id}-providers` : undefined}
+            onClick={() => {
+              setApiOpen((open) => !open);
+            }}
+            className={ROW}
+          >
+            <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center">
+              <ProviderMark kind="ApiKey" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span id={`${id}-name`} className="text-ui-lg font-medium text-ink">
+                {t('Ui_ApiKeyEngine')}
+              </span>
+              <span className="text-ui text-ink-muted">{t('Ui_SetupApiHint')}</span>
+            </span>
+            <Icon
+              icon={ChevronDown}
+              size={16}
+              className={cn(
+                'mt-0.5 shrink-0 text-ink-faint transition-transform duration-150 ease-out-quick motion-reduce:transition-none',
+                apiOpen && 'rotate-180',
+              )}
+            />
+          </button>
+          {apiOpen ? (
+            <ul
+              id={`${id}-providers`}
+              aria-labelledby={`${id}-name`}
+              className="animate-fade-in border-t border-hairline ps-8"
+            >
+              {API_KINDS.map((kind) => (
+                <EngineRow
+                  key={kind}
+                  engine={kind}
+                  name={t(API_NAME_KEYS[kind])}
+                  hint={null}
+                  onChoose={onChoose}
+                />
+              ))}
+            </ul>
+          ) : null}
+        </li>
       </ul>
     </section>
   );

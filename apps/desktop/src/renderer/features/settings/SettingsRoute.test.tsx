@@ -120,6 +120,11 @@ const panelOf = (button: HTMLElement): HTMLElement => {
   if (panel === null) throw new Error('no panel for the row');
   return panel;
 };
+/** Chooses the provider inside the open API key row. */
+const chooseProvider = async (name: string): Promise<void> => {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Provider' }));
+  await userEvent.click(await screen.findByRole('option', { name }));
+};
 /** Opens the local model list from the Local row and answers its radio group. */
 const openModels = async (): Promise<HTMLElement> => {
   await userEvent.click(await screen.findByRole('button', { name: 'Change model' }));
@@ -248,7 +253,7 @@ describe('Settings page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Grok/ })).toBeNull();
     const rows = rowsOf(await engineList());
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(4);
     for (const button of rows) {
       expect(button).not.toHaveAccessibleDescription(/In use/);
       // Nothing is in use, so nothing opens on its own.
@@ -908,21 +913,14 @@ describe('Settings page', () => {
     expect(screen.getByTestId('settings-content')).not.toHaveClass('animate-fade-in');
   });
 
-  it('lists Local, Claude Code, Codex and the API key engines in that order, each with its mark (28)', async () => {
+  it('lists Local, Claude Code, Codex and the API key in that order, each with its mark (28)', async () => {
     install({ 'settings.getPage': () => pageDto({ capabilities: allOn }) });
     mount();
     const rows = rowsOf(await engineList());
     expect(rows).toEqual(
-      [
-        'Local (on this device)',
-        'Claude Code CLI',
-        'Codex CLI',
-        'OpenAI',
-        'Anthropic',
-        'Google Gemini',
-        'Groq',
-        'OpenAI-compatible',
-      ].map((name) => screen.getByRole('button', { name })),
+      ['Local (on this device)', 'Claude Code CLI', 'Codex CLI', 'Your API key'].map((name) =>
+        screen.getByRole('button', { name }),
+      ),
     );
     for (const button of rows) expect(button.querySelector('svg')).not.toBeNull();
   });
@@ -932,16 +930,9 @@ describe('Settings page', () => {
     mount('es');
     const rows = rowsOf(await engineList('Elige dónde se generan los resúmenes'));
     expect(rows).toEqual(
-      [
-        'Local (en este dispositivo)',
-        'CLI de Claude Code',
-        'CLI de Codex',
-        'OpenAI',
-        'Anthropic',
-        'Google Gemini',
-        'Groq',
-        'Compatible con OpenAI',
-      ].map((name) => screen.getByRole('button', { name })),
+      ['Local (en este dispositivo)', 'CLI de Claude Code', 'CLI de Codex', 'Tu clave de API'].map(
+        (name) => screen.getByRole('button', { name }),
+      ),
     );
     expect(
       screen.getByRole('button', { name: 'Local (en este dispositivo)' }),
@@ -1064,7 +1055,7 @@ describe('Summary engine list', () => {
     });
     mount();
     const list = await engineList();
-    expect(rowsOf(list)).toHaveLength(8);
+    expect(rowsOf(list)).toHaveLength(4);
     expect(
       within(list).getByRole('button', { name: 'Local (on this device)' }),
     ).toHaveAccessibleDescription('Not set up');
@@ -1074,26 +1065,16 @@ describe('Summary engine list', () => {
     expect(within(list).getByRole('button', { name: 'Codex CLI' })).toHaveAccessibleDescription(
       'Not found',
     );
-    expect(within(list).getByRole('button', { name: 'OpenAI' })).toHaveAccessibleDescription(
-      'Key saved',
-    );
-    expect(within(list).getByRole('button', { name: 'Anthropic' })).toHaveAccessibleDescription(
-      'Needs key',
-    );
-    expect(within(list).getByRole('button', { name: 'Groq' })).toHaveAccessibleDescription(
-      'Needs key',
-    );
-    expect(
-      within(list).getByRole('button', { name: 'OpenAI-compatible' }),
-    ).toHaveAccessibleDescription('Not set up');
-    // Each group caption names its own list of engines.
-    const byCaption = (name: string) =>
-      within(screen.getByRole('list', { name }))
-        .getAllByRole('listitem')
-        .map((item) => within(item).getAllByRole('button')[0]?.getAttribute('aria-controls'));
-    expect(byCaption('On this PC')).toHaveLength(1);
-    expect(byCaption('With a subscription')).toHaveLength(2);
-    expect(byCaption('With your API key')).toHaveLength(5);
+    // One row for every API key engine, on the provider whose key is saved.
+    const apiKey = within(list).getByRole('button', { name: 'Your API key' });
+    expect(apiKey).toHaveAccessibleDescription('Key saved');
+    await userEvent.click(apiKey);
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveTextContent('OpenAI');
+    // The row follows the provider on show.
+    await chooseProvider('Anthropic');
+    expect(apiKey).toHaveAccessibleDescription('Needs key');
+    await chooseProvider('OpenAI-compatible');
+    expect(apiKey).toHaveAccessibleDescription('Not set up');
   });
 
   it('says Ready for a local model or CLI that can answer', async () => {
@@ -1104,7 +1085,7 @@ describe('Summary engine list', () => {
     mount();
     expect(await row('Local (on this device)')).toHaveAccessibleDescription('Ready');
     expect(await row('Codex CLI')).toHaveAccessibleDescription('Ready');
-    expect(await row('OpenAI')).toHaveAccessibleDescription('gpt-5-mini In use');
+    expect(await row('Your API key')).toHaveAccessibleDescription('OpenAI · gpt-5-mini In use');
   });
 
   it('opens the engine in use on load; opening another row closes it and never switches engines', async () => {
@@ -1164,15 +1145,16 @@ describe('Summary engine list', () => {
     });
     mount();
     const user = userEvent.setup();
-    await user.click(await row('Anthropic'));
+    await user.click(await row('Your API key'));
+    await chooseProvider('Anthropic');
     expect(screen.getByText('Save an API key to use Anthropic.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Use this engine' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'OpenAI-compatible' }));
+    await chooseProvider('OpenAI-compatible');
     expect(screen.getByText('Add the server address and a model.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Use this engine' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'OpenAI' }));
+    await chooseProvider('OpenAI');
     expect(calls.some((call) => call.name === 'settings.setSummaryProvider')).toBe(false);
     await user.click(screen.getByRole('button', { name: 'Use this engine' }));
     expect(calls).toContainEqual({
@@ -1180,9 +1162,9 @@ describe('Summary engine list', () => {
       input: { kind: 'OpenAi' },
     });
     expect(await screen.findByText('Saved. Using gpt-5-mini.')).toBeInTheDocument();
-    await inUse('OpenAI');
+    await inUse('Your API key');
     // The row stays open and now says it is in use, with no second Use button.
-    expect(await openRow('OpenAI')).toBeInTheDocument();
+    expect(await openRow('Your API key')).toBeInTheDocument();
     expect(screen.getByText('Summaries are made with this engine.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Use this engine' })).toBeNull();
   });
@@ -1492,7 +1474,8 @@ describe('Settings tabs', () => {
     act(() => {
       openEngineInSettings('Anthropic');
     });
-    const anthropic = await openRow('Anthropic');
+    const anthropic = await openRow('Your API key');
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveTextContent('Anthropic');
     expect(selectedTab()).toBe('Summaries & AI');
     await waitFor(() => {
       expect(anthropic).toHaveFocus();
@@ -1575,7 +1558,8 @@ describe('Settings page (engine link)', () => {
     act(() => {
       openEngineInSettings('Anthropic');
     });
-    expect(await openRow('Anthropic')).toBeInTheDocument();
+    expect(await openRow('Your API key')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveTextContent('Anthropic');
     expect(await row('Local (on this device)')).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -1640,7 +1624,8 @@ describe('Settings page (engine link)', () => {
     });
     openEngineInSettings('Gemini');
     const first = mount();
-    await openRow('Google Gemini');
+    await openRow('Your API key');
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveTextContent('Google Gemini');
     first.unmount();
     mount();
     expect(await openRow('Local (on this device)')).toBeInTheDocument();

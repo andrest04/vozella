@@ -46,7 +46,13 @@ export interface ChatModelPickerProps {
 /** One row of the list, in keyboard order. */
 type Row =
   | { readonly kind: 'model'; readonly engine: ChatEngineDto; readonly modelId: string }
-  | { readonly kind: 'setup' | 'more'; readonly engine: ChatEngineDto };
+  | { readonly kind: 'more'; readonly engine: ChatEngineDto }
+  | {
+      readonly kind: 'setup';
+      readonly engine: ChatEngineDto;
+      /** The row stands for every API key engine, not only the one it opens. */
+      readonly anyApiKey: boolean;
+    };
 
 const optionIdOf = (baseId: string, index: number): string => `${baseId}-option-${String(index)}`;
 
@@ -56,7 +62,11 @@ function rowsOf(groups: readonly PickerGroup[], showMore: boolean): readonly Row
   for (const group of groups) {
     for (const item of group.engines) {
       if (!item.pickable) {
-        rows.push({ kind: 'setup', engine: item.engine });
+        rows.push({
+          kind: 'setup',
+          engine: item.engine,
+          anyApiKey: item.anyApiKey === true,
+        });
         continue;
       }
       for (const model of item.models) {
@@ -268,10 +278,10 @@ export function ChatModelPicker({
         )}
       >
         <span className="text-ink-muted">
-          <ProviderMark kind={SETTINGS_KIND[row.engine]} />
+          <ProviderMark kind={row.anyApiKey ? 'ApiKey' : SETTINGS_KIND[row.engine]} />
         </span>
         <span id={nameId} className="shrink-0 text-ui-lg text-ink-muted">
-          {engineName(row.engine)}
+          {row.anyApiKey ? t('Ui_ApiKeyEngine') : engineName(row.engine)}
         </span>
         {/* Spaces between the parts keep the row's text readable as words; flex hides them. */}{' '}
         {state ? (
@@ -395,7 +405,11 @@ export function ChatModelPicker({
                     </ul>
                   </li>
                 ) : (
-                  option({ kind: 'setup', engine: item.engine })
+                  option({
+                    kind: 'setup',
+                    engine: item.engine,
+                    anyApiKey: item.anyApiKey === true,
+                  })
                 ),
               )}
             </ul>

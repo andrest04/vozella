@@ -37,9 +37,11 @@ test('OpenAI: save a key, see it saved but never shown, verify it, and pass axe'
     await expect(page.getByRole('heading', { level: 2, name: 'Summary provider' })).toBeVisible();
 
     const list = page.getByRole('group', { name: 'Choose where summaries are generated' });
-    const row = list.getByRole('button', { name: 'OpenAI', exact: true });
+    const row = list.getByRole('button', { name: 'Your API key', exact: true });
     await expect(row).toHaveAccessibleDescription('Needs key');
     await row.click();
+    await page.getByRole('combobox', { name: 'Provider' }).click();
+    await page.getByRole('option', { name: 'OpenAI', exact: true }).click();
     // Without a key OpenAI cannot be used yet, and opening its row switches nothing.
     await expect(page.getByText('Save an API key to use OpenAI.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Use this engine' })).toHaveCount(0);
@@ -87,7 +89,7 @@ test('OpenAI: save a key, see it saved but never shown, verify it, and pass axe'
   }
 });
 
-test('Groq: its own engine row takes a key, verifies it and suggests the Groq models', async () => {
+test('Groq: chosen as the provider, it takes a key, verifies it and suggests the Groq models', async () => {
   const launched = await launchApp({ VOZELLA_E2E_SHOW: '1' });
   try {
     const page = await launched.app.firstWindow();
@@ -100,9 +102,11 @@ test('Groq: its own engine row takes a key, verifies it and suggests the Groq mo
     await expect(page.getByRole('heading', { level: 2, name: 'Summary provider' })).toBeVisible();
 
     const list = page.getByRole('group', { name: 'Choose where summaries are generated' });
-    const row = list.getByRole('button', { name: 'Groq', exact: true });
+    const row = list.getByRole('button', { name: 'Your API key', exact: true });
     await expect(row).toHaveAccessibleDescription('Needs key');
     await row.click();
+    await page.getByRole('combobox', { name: 'Provider' }).click();
+    await page.getByRole('option', { name: 'Groq', exact: true }).click();
     await expect(page.getByText('Save an API key to use Groq.')).toBeVisible();
     await expect(page.getByText(/are sent to Groq to get an answer/)).toBeVisible();
     // Groq has a fixed endpoint: only the compatible engine asks for a server address.

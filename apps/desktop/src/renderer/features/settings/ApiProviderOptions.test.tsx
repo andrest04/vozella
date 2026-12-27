@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 
 describe('Settings: API key engines (BYOK)', () => {
-  it('offers the five API engines in the one engine list, captioned by what the user brings', async () => {
+  it('offers one API key row, with the five providers inside', async () => {
     install({ 'settings.getPage': () => pageDto({ provider: 'Local' }) });
     mount();
     const group = await screen.findByRole('group', {
@@ -108,29 +108,29 @@ describe('Settings: API key engines (BYOK)', () => {
     const rows = within(group)
       .getAllByRole('button')
       .filter((button) => button.hasAttribute('aria-expanded'));
-    const expected = [
-      'Local (on this device)',
-      'Claude Code CLI',
-      'Codex CLI',
+    const expected = ['Local (on this device)', 'Claude Code CLI', 'Codex CLI', 'Your API key'];
+    expect(rows).toHaveLength(expected.length);
+    rows.forEach((button, index) => {
+      expect(button).toHaveAccessibleName(expected[index]);
+    });
+    expect(screen.queryByTestId('ApiProviderOptions')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Your API key' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Provider' }));
+    expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
       'OpenAI',
       'Anthropic',
       'Google Gemini',
       'Groq',
       'OpenAI-compatible',
-    ];
-    expect(rows).toHaveLength(expected.length);
-    rows.forEach((button, index) => {
-      expect(button).toHaveAccessibleName(expected[index]);
-    });
-    const apiList = screen.getByRole('list', { name: 'With your API key' });
-    expect(within(apiList).getByRole('button', { name: 'OpenAI' })).toBeInTheDocument();
-    expect(screen.queryByTestId('ApiProviderOptions')).toBeNull();
+    ]);
   });
 
-  it('opening an API engine shows its key, model and privacy notice without switching to it', async () => {
+  it('choosing an API provider shows its key, model and privacy notice without switching to it', async () => {
     const calls = install({ 'settings.getPage': () => pageDto({ provider: 'Local' }) });
     mount();
-    await userEvent.click(await screen.findByRole('button', { name: 'Anthropic' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Your API key' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Provider' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Anthropic' }));
     expect(calls.some((call) => call.name === 'settings.setSummaryProvider')).toBe(false);
     expect(
       await screen.findByText(
@@ -326,11 +326,7 @@ describe('Settings: API key engines (BYOK)', () => {
     mount();
     const user = userEvent.setup();
     const key = await screen.findByLabelText('API key', { selector: 'input' });
-    const apiList = screen.getByRole('list', { name: 'With your API key' });
-    expect(within(apiList).getByRole('button', { name: 'Groq' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveTextContent('Groq');
     expect(screen.queryByLabelText('Server address', { selector: 'input' })).toBeNull();
     expect(screen.getByText(/are sent to Groq to get an answer/)).toBeVisible();
     await user.type(key, SECRET);
@@ -346,10 +342,10 @@ describe('Settings: API key engines (BYOK)', () => {
     mount('es');
     expect(await screen.findByLabelText('Clave de API', { selector: 'input' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Verificar' })).toBeVisible();
-    const apiList = screen.getByRole('list', { name: 'Con tu clave de API' });
-    expect(within(apiList).getByRole('button', { name: 'Google Gemini' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Tu clave de API' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
+    expect(screen.getByRole('combobox', { name: 'Proveedor' })).toHaveTextContent('Google Gemini');
   });
 });

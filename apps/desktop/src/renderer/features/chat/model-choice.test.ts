@@ -128,6 +128,23 @@ describe('chat model choice', () => {
     expect(pickerGroups(CHOICES, 'nothing', names)).toEqual([]);
   });
 
+  it('one row stands for the API key engines while none is ready, on the Settings engine', () => {
+    const openai = CHOICES.engines[3]!;
+    const unready = { ...openai, readiness: 'needs-key' as const, models: [] };
+    const engines = [unready, { ...unready, engine: 'groq' as const }];
+    const api = (choices: typeof CHOICES, query = '') =>
+      pickerGroups(choices, query, names).find((group) => group.id === 'apiKey')?.engines;
+
+    expect(api({ ...CHOICES, engines })).toMatchObject([{ engine: 'openai', anyApiKey: true }]);
+    expect(api({ ...CHOICES, engines, defaultEngine: 'groq' })).toMatchObject([
+      { engine: 'groq', anyApiKey: true },
+    ]);
+    // Once one is ready the others leave the list, and a search still finds them.
+    const oneReady = { ...CHOICES, engines: [openai, { ...unready, engine: 'groq' as const }] };
+    expect(api(oneReady)?.map((item) => item.engine)).toEqual(['openai']);
+    expect(api(oneReady, 'groq')?.map((item) => item.engine)).toEqual(['groq']);
+  });
+
   it('names CLI aliases readably and keeps API labels', () => {
     expect(readableModel('claude-code', { id: 'sonnet', label: 'sonnet' })).toBe('Sonnet');
     expect(readableModel('codex', { id: 'gpt-5.6-sol', label: 'gpt-5.6-sol' })).toBe('GPT-5.6-sol');

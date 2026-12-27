@@ -74,7 +74,7 @@ const called = (api: ReturnType<typeof installProviderApi>, name: string) =>
   api.calls.filter((call) => call.name === name);
 
 describe('SetupWizardDialog: chooser', () => {
-  it('lists Claude Code, Codex, Local, then the API key engines, with no Grok row', async () => {
+  it('lists Claude Code, Codex, Local, then one API key row that opens its providers, with no Grok row', async () => {
     mount();
     const dialog = await screen.findByRole('dialog', { name: 'Set up summary generation' });
     expect(within(dialog).getByText('Choose how to generate summaries')).toBeVisible();
@@ -86,13 +86,18 @@ describe('SetupWizardDialog: chooser', () => {
       'BtnEngineClaudeCode',
       'BtnEngineCodex',
       'BtnEngineLocal',
-      'BtnEngineOpenAi',
-      'BtnEngineAnthropic',
-      'BtnEngineGemini',
-      'BtnEngineGroq',
-      'BtnEngineOpenAiCompatible',
+      'BtnEngineApiKey',
     ]);
-    expect(within(dialog).getByRole('list', { name: 'Or use your own API key' })).toBeVisible();
+    const apiKey = within(dialog).getByTestId('BtnEngineApiKey');
+    expect(apiKey).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(apiKey);
+    expect(apiKey).toHaveAttribute('aria-expanded', 'true');
+    const providers = within(dialog).getByRole('list', { name: 'Your API key' });
+    expect(
+      within(providers)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['OpenAI', 'Anthropic', 'Google Gemini', 'Groq', 'OpenAI-compatible']);
     expect(
       within(dialog).getByText('Uses the Claude Code CLI already installed on this PC.'),
     ).toBeVisible();
@@ -112,6 +117,7 @@ describe('SetupWizardDialog: chooser', () => {
         }),
       },
     );
+    await userEvent.click(await screen.findByTestId('BtnEngineApiKey'));
     await userEvent.click(await screen.findByTestId('BtnEngineGemini'));
     await waitFor(() => {
       expect(onFinished).toHaveBeenCalledWith(null);
@@ -138,6 +144,7 @@ describe('SetupWizardDialog: chooser', () => {
         }),
       },
     );
+    await userEvent.click(await screen.findByTestId('BtnEngineApiKey'));
     await userEvent.click(await screen.findByTestId('BtnEngineOpenAi'));
     await waitFor(() => {
       expect(order).toEqual(['settings', 'null']);
@@ -152,6 +159,7 @@ describe('SetupWizardDialog: chooser', () => {
         'summaries.providerStatus': () => ({ status: 'ready', kind: 'OpenAi' }),
       },
     );
+    await userEvent.click(await screen.findByTestId('BtnEngineApiKey'));
     await userEvent.click(await screen.findByTestId('BtnEngineOpenAi'));
     await waitFor(() => {
       expect(onFinished).toHaveBeenCalledWith({ kind: 'OpenAi' });

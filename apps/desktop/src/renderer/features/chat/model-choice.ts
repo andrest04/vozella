@@ -106,6 +106,8 @@ export interface PickerEngine {
   readonly entry: ChatEngineChoiceDto;
   readonly engine: ChatEngineDto;
   readonly pickable: boolean;
+  /** The one row that stands for every API key engine while none of them is ready. */
+  readonly anyApiKey?: true;
   /** The models to list: every model, or the ones the search matched. */
   readonly models: readonly ChatModelOptionDto[];
 }
@@ -116,8 +118,23 @@ export interface PickerGroup {
 }
 
 /**
+ * With no search, the API key engines that are not ready stay out of the list: when none is ready,
+ * one row stands for them all (the Settings engine when it is one of them, else the first).
+ */
+function foldApiKeyEngines(
+  engines: readonly PickerEngine[],
+  defaultEngine: ChatEngineDto | null,
+): readonly PickerEngine[] {
+  const ready = engines.filter((item) => item.pickable);
+  if (ready.length > 0) return ready;
+  const shown = engines.find((item) => item.engine === defaultEngine) ?? engines[0];
+  return shown ? [{ ...shown, anyApiKey: true }] : [];
+}
+
+/**
  * The engines under their group, in the order main sends them. A search matches an engine name
  * (its models all stay) or a model name (only those stay); an engine with no match drops out.
+ * A search still finds an API key engine that is not ready, by its name.
  */
 export function pickerGroups(
   choices: ChatEngineChoicesDto,
@@ -139,10 +156,16 @@ export function pickerGroups(
     );
     if (models.length > 0) engines.push({ entry, engine: entry.engine, pickable, models });
   }
-  return GROUP_ORDER.map((id) => ({
-    id,
-    engines: engines.filter((item) => groupOf(item.engine) === id),
-  })).filter((group) => group.engines.length > 0);
+  return GROUP_ORDER.map((id) => {
+    const inGroup = engines.filter((item) => groupOf(item.engine) === id);
+    return {
+      id,
+      engines:
+        id === 'apiKey' && needle === ''
+          ? foldApiKeyEngines(inGroup, choices.defaultEngine)
+          : inGroup,
+    };
+  }).filter((group) => group.engines.length > 0);
 }
 
 /** A CLI alias reads as a name (`sonnet` → Sonnet, `gpt-5.6` → GPT-5.6); other labels stay. */

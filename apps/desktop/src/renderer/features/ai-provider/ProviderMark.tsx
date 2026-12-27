@@ -1,5 +1,5 @@
 import type { SummaryProviderDto, TranscriptionProviderKindDto } from '@vozella/contracts';
-import { Cpu, Server } from 'lucide-react';
+import { Cpu, KeyRound, Server } from 'lucide-react';
 import { Icon } from '../../ui';
 
 // Provider marks as 24 x 24 canvas paths. OpenAI, Anthropic, Gemini and Groq come from
@@ -53,10 +53,12 @@ export function ProviderMark({
   kind,
   size = 16,
 }: {
-  kind: Exclude<SummaryProviderDto, 'Xai'> | TranscriptionProviderKindDto;
+  /** `ApiKey` is the row that stands for every API key engine. */
+  kind: Exclude<SummaryProviderDto, 'Xai'> | TranscriptionProviderKindDto | 'ApiKey';
   size?: number;
 }) {
   if (kind === 'Local') return <Icon icon={Cpu} />;
+  if (kind === 'ApiKey') return <Icon icon={KeyRound} />;
   if (kind === 'OpenAiCompatible') return <Icon icon={Server} />;
   const mark = MARKS[kind];
   return (

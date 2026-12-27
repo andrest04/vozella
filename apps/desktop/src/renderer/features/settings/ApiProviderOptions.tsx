@@ -8,7 +8,7 @@ import { API_NAME_KEYS } from '../ai-provider/api-engines';
 import type { SettingsPageModel } from './use-settings-page';
 
 /**
- * The setup of an API key engine (BYOK), inside its row of the engine list (which names it): where
+ * The setup of an API key engine (BYOK), inside the API key row (whose provider choice names it): where
  * the text goes, the server address for the compatible kind, the key row (`ApiKeyField`), and the
  * model. Verify lists the models the key can use and adds them to the model suggestions.
  */

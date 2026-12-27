@@ -23,7 +23,7 @@ import uiEn from '../../i18n/locales/ui.en.json';
 import uiEs from '../../i18n/locales/ui.es.json';
 import { ENGINE_LABEL } from '../chat/chat-prompts-view';
 import { SETTINGS_KIND } from '../chat/model-choice';
-import { ENGINE_GROUPS } from '../settings/engine-status';
+import { ENGINE_ROWS, engineRowOf } from '../settings/engine-status';
 import { API_KINDS, API_NAME_KEYS, isApiKind, KEY_PROVIDER_NAME_KEYS } from './api-engines';
 import { ProviderMark } from './ProviderMark';
 
@@ -132,15 +132,10 @@ describe('renderer tables derived from the core table', () => {
     expect(isApiKind('Local')).toBe(false);
   });
 
-  it('lists them in the API key group of Settings', () => {
-    expect(ENGINE_GROUPS.map((group) => group.engines.map((engine) => engine.kind))).toEqual([
-      ['Local'],
-      ['ClaudeCode', 'Codex'],
-      kinds,
-    ]);
-    expect(ENGINE_GROUPS[2]?.engines.map((engine) => engine.name)).toEqual(
-      API_ENGINE_LIST.map((engine) => engine.nameKey),
-    );
+  it('puts them all in the one API key row of Settings', () => {
+    expect(ENGINE_ROWS.map((row) => row.id)).toEqual(['Local', 'ClaudeCode', 'Codex', 'ApiKey']);
+    expect(API_KINDS.map(engineRowOf)).toEqual(kinds.map(() => 'ApiKey'));
+    expect(engineRowOf('Local')).toBe('Local');
   });
 
   it.each(API_ENGINE_LIST)('$providerId opens $kind in Settings under its name', (engine) => {
@@ -209,9 +204,7 @@ describe('a transcription-only provider is never a summary, chat or setup engine
       expect(lower(API_KINDS)).not.toContain(name);
       expect(isApiKind(provider.kind)).toBe(false);
       expect(lower(Object.keys(API_NAME_KEYS))).not.toContain(name);
-      expect(
-        lower(ENGINE_GROUPS.flatMap((group) => group.engines.map((e) => e.kind))),
-      ).not.toContain(name);
+      expect(lower(ENGINE_ROWS.map((row) => row.id))).not.toContain(name);
       expect(lower(Object.keys(SETTINGS_KIND))).not.toContain(name);
       expect(lower(Object.values(SETTINGS_KIND))).not.toContain(name);
       expect(lower(Object.keys(ENGINE_LABEL))).not.toContain(name);

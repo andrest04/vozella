@@ -1,36 +1,28 @@
 import type { SettingsPageDto, SummaryEngineReadinessDto } from '@vozella/contracts';
 import type { StringKey } from '../../i18n/translate';
-import { API_KINDS, API_NAME_KEYS, isApiKind } from '../ai-provider/api-engines';
+import { isApiKind } from '../ai-provider/api-engines';
 
 export type EngineKind = SettingsPageDto['engines'][number]['kind'];
 
 /**
- * The engines in three groups, by what the user brings: nothing (this PC), a subscription and its
- * CLI, or their own API key. The order inside a group is fixed; Grok is not offered.
+ * The rows of the engine list. Every API key engine shares the `ApiKey` row, whose setup holds the
+ * choice of provider: they differ only in whose key it is.
  */
-export const ENGINE_GROUPS: readonly {
-  readonly caption: StringKey;
-  readonly engines: readonly { readonly kind: EngineKind; readonly name: StringKey }[];
-}[] = [
-  {
-    caption: 'Ui_ProviderGroupDevice',
-    engines: [{ kind: 'Local', name: 'Settings_ProviderLocal.Text' }],
-  },
-  {
-    caption: 'Ui_ProviderGroupSubscription',
-    engines: [
-      { kind: 'ClaudeCode', name: 'Settings_ProviderClaude.Text' },
-      { kind: 'Codex', name: 'Settings_ProviderCodex.Text' },
-    ],
-  },
-  {
-    caption: 'Ui_ProviderGroupApiKey',
-    engines: API_KINDS.map((kind) => ({ kind, name: API_NAME_KEYS[kind] })),
-  },
+export type EngineRowId = 'Local' | 'ClaudeCode' | 'Codex' | 'ApiKey';
+
+/** The rows in the order the app offers them; Grok is not offered. */
+export const ENGINE_ROWS: readonly { readonly id: EngineRowId; readonly name: StringKey }[] = [
+  { id: 'Local', name: 'Settings_ProviderLocal.Text' },
+  { id: 'ClaudeCode', name: 'Settings_ProviderClaude.Text' },
+  { id: 'Codex', name: 'Settings_ProviderCodex.Text' },
+  { id: 'ApiKey', name: 'Ui_ApiKeyEngine' },
 ];
 
+/** The row that holds an engine. */
+export const engineRowOf = (kind: EngineKind): EngineRowId => (isApiKind(kind) ? 'ApiKey' : kind);
+
 export const isEngineKind = (kind: string): kind is EngineKind =>
-  ENGINE_GROUPS.some((group) => group.engines.some((engine) => engine.kind === kind));
+  isApiKind(kind) || ENGINE_ROWS.some((row) => row.id !== 'ApiKey' && row.id === kind);
 
 /** The short status beside an engine's name. */
 export type EngineStatus =

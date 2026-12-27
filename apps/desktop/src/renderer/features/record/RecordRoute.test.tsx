@@ -585,6 +585,7 @@ describe('RecordRoute accelerator and missing steps', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Set up recording' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Set up' }));
     const wizard = await screen.findByRole('dialog', { name: 'Set up summary generation' });
+    await userEvent.click(within(wizard).getByTestId('BtnEngineApiKey'));
     await userEvent.click(within(wizard).getByTestId('BtnEngineOpenAi'));
     await waitFor(() => {
       expect(api.named('workspace.dispatch').map((call) => call.input)).toContainEqual({

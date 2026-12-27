@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { cn, Icon } from '../../ui';
 import { ProviderMark } from '../ai-provider/ProviderMark';
-import type { EngineKind, EngineStatus } from './engine-status';
+import type { EngineRowId, EngineStatus } from './engine-status';
 
 /** Status carries meaning by words and a glyph, never by color. */
 const STATUS_ICONS: Readonly<Record<EngineStatus, LucideIcon>> = {
@@ -16,18 +16,13 @@ const STATUS_ICONS: Readonly<Record<EngineStatus, LucideIcon>> = {
 };
 
 export interface EngineRowView {
-  readonly kind: EngineKind;
+  readonly id: EngineRowId;
   readonly name: string;
   readonly status: EngineStatus | null;
   /** The status in words. */
   readonly statusText: string;
-  /** Shown only for the engine in use. */
+  /** Shown only for the engine in use; an API key engine says its provider too. */
   readonly model: string | null;
-}
-
-export interface EngineGroupView {
-  readonly caption: string;
-  readonly rows: readonly EngineRowView[];
 }
 
 function EngineRow({
@@ -57,7 +52,7 @@ function EngineRow({
     <li className="border-b border-hairline py-1 last:border-b-0">
       <button
         type="button"
-        data-engine={row.kind}
+        data-engine={row.id}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
@@ -68,7 +63,7 @@ function EngineRow({
           open && 'bg-hover',
         )}
       >
-        <ProviderMark kind={row.kind} />
+        <ProviderMark kind={row.id} />
         <span id={nameId} className="shrink-0 text-ui-lg text-ink">
           {row.name}
         </span>
@@ -116,50 +111,39 @@ function EngineRow({
 }
 
 /**
- * Every summary engine as a row under its group caption: mark, name, the model of the engine in
+ * The summary engines as rows: mark, name, the model of the engine in
  * use, and a short status. A row is a disclosure: it opens its setup right beneath it and never
  * changes the engine in use. One row is open at a time; the caller owns which and what it holds.
  */
 export function EngineList({
   label,
-  groups,
-  openKind,
+  rows,
+  openRow,
   onToggle,
   renderPanel,
 }: {
   readonly label: string;
-  readonly groups: readonly EngineGroupView[];
-  readonly openKind: EngineKind | null;
-  readonly onToggle: (kind: EngineKind) => void;
-  readonly renderPanel: (kind: EngineKind) => ReactNode;
+  readonly rows: readonly EngineRowView[];
+  readonly openRow: EngineRowId | null;
+  readonly onToggle: (row: EngineRowId) => void;
+  readonly renderPanel: (row: EngineRowId) => ReactNode;
 }): ReactNode {
-  const baseId = useId();
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-4">
-      {groups.map((group, index) => {
-        const captionId = `${baseId}-group-${String(index)}`;
-        return (
-          <div key={group.caption} className="flex flex-col gap-1">
-            <span id={captionId} className="px-2.5 text-ui text-ink-muted">
-              {group.caption}
-            </span>
-            <ul aria-labelledby={captionId} className="flex flex-col">
-              {group.rows.map((row) => (
-                <EngineRow
-                  key={row.kind}
-                  row={row}
-                  open={openKind === row.kind}
-                  onToggle={() => {
-                    onToggle(row.kind);
-                  }}
-                >
-                  {openKind === row.kind ? renderPanel(row.kind) : null}
-                </EngineRow>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
+    <div role="group" aria-label={label}>
+      <ul className="flex flex-col">
+        {rows.map((row) => (
+          <EngineRow
+            key={row.id}
+            row={row}
+            open={openRow === row.id}
+            onToggle={() => {
+              onToggle(row.id);
+            }}
+          >
+            {openRow === row.id ? renderPanel(row.id) : null}
+          </EngineRow>
+        ))}
+      </ul>
     </div>
   );
 }

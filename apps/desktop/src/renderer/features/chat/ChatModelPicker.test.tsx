@@ -265,15 +265,22 @@ describe('model picker popup', () => {
     render(body());
     const dialog = await openPicker(user);
     // The name is the whole visible row (WCAG 2.5.3: the words a voice user reads must match).
-    const codex = within(dialog).getByRole('option', { name: 'Codex Not found Install' });
+    expect(
+      within(dialog).getByRole('option', { name: 'Codex Not found Install' }),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByRole('option', { name: 'GPT-5.6' })).toBeNull();
     expect(
       within(dialog).getByRole('option', { name: 'Local Not set up Download a model' }),
     ).toBeInTheDocument();
+    // OpenAI is ready, so the API key engines without a key wait for a search.
+    expect(within(dialog).queryByRole('option', { name: /^Anthropic/ })).toBeNull();
+    const search = within(dialog).getByRole('combobox', { name: 'Search models' });
+    await user.type(search, 'anthropic');
     expect(
       within(dialog).getByRole('option', { name: 'Anthropic Needs key Add key' }),
     ).toBeInTheDocument();
-    await user.click(codex);
+    await user.clear(search);
+    await user.click(within(dialog).getByRole('option', { name: 'Codex Not found Install' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'Models' })).toBeNull();
     });

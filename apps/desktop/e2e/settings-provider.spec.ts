@@ -95,16 +95,16 @@ async function pick(page: Page, select: string, option: string): Promise<void> {
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
-test('the engine rows are Local, Claude Code, Codex and the API key engines, and Use this engine saves the enum name (172)', async () => {
+test('the engine rows are Local, Claude Code, Codex and the API key, and Use this engine saves the enum name (172)', async () => {
   const s = await start();
   try {
     await seeProvider(s.page);
     const rows = engineRows(s.page);
-    await expect(rows).toHaveCount(8);
+    await expect(rows).toHaveCount(4);
     await expect(rows.nth(0)).toHaveAccessibleName('Local (on this device)');
     await expect(rows.nth(1)).toHaveAccessibleName('Claude Code CLI');
     await expect(rows.nth(2)).toHaveAccessibleName('Codex CLI');
-    await expect(rows.nth(3)).toHaveAccessibleName('OpenAI');
+    await expect(rows.nth(3)).toHaveAccessibleName('Your API key');
     await expect(rows.nth(0)).toHaveAccessibleDescription(/In use/);
     await expect(rows.nth(0)).toHaveAttribute('aria-expanded', 'true');
     expect(fs.existsSync(s.file)).toBe(false);
@@ -139,7 +139,7 @@ test('a settings file that names Grok shows the notice, selects nothing and chan
       'Grok (xAI) is no longer available. Pick Local, Claude Code, Codex or an API key engine to summarize your meetings.';
     await expect(s.page.getByText(notice)).toBeVisible();
     const rows = engineRows(s.page);
-    await expect(rows).toHaveCount(8);
+    await expect(rows).toHaveCount(4);
     for (const row of await rows.all()) {
       await expect(row).not.toHaveAccessibleDescription(/In use/);
       await expect(row).toHaveAttribute('aria-expanded', 'false');
